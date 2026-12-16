@@ -1,0 +1,109 @@
+# ─────────────────────────────────────────────────────────────
+#  원칙: git에는 "코드 + 쿼리 + 입력 목록 + 문서"만 올립니다.
+#  실행 결과·고객 데이터·자격증명은 올리지 않습니다.
+#  꼭 올려야 하는 산출물이 있으면 `git add -f <파일>` 로 명시적으로 추가하세요.
+# ─────────────────────────────────────────────────────────────
+
+# ── 자격증명 / 환경설정 (env.example 만 올림) ──
+env
+.env
+*.env
+.env.*
+!env.example
+auth.py
+*.pem
+*.key
+*cookie*.txt
+storage_state*.json
+
+# ── 로컬 전용 폴더 ──
+/local/
+**/output/
+**/outputs/
+**/reports/
+**/results/
+**/bak/
+**/backup/
+**/back-up/
+**/ver1/
+**/single_issue_reports/
+**/preview_reports/
+**/convert_adf_reports/
+apps/scriptrunner/
+
+# ── 산출물 / 데이터 ──
+*.log
+*log.txt
+*.jsonl
+*.zip
+*.tar.gz
+*.tgz
+*.bak
+*.csv
+*.tsv
+*.xlsx
+*.xml
+!**/*.example.csv
+*_report.html
+*_report*.html
+*-report.html
+*report_*.html
+*_dashboard.html
+*_preview.html
+!apps/jeditor/html_to_adf_preview.html
+*.backup.json
+page_*.json
+data/id-mappings*.html
+data/*.csv
+
+# 앱별 산출물 (파일 단위)
+apps/biggantt/hierarchy.json
+apps/biggantt/migration_box.json
+apps/biggantt/id-mappings.html
+apps/biggantt/step*_report.html
+apps/biggantt/step3_verification.html
+apps/component_watcher/dashboard.html
+apps/exalate/20*.html
+apps/exalate/project_classification.storage.html
+apps/exalate/source_settings.*
+apps/exalate/trigger_comparison.json
+apps/jeditor/*_cloud*.html
+apps/jeditor/*_DC.json
+apps/jeditor/HMGOPSPT-*
+apps/jeditor/id-mappings*.html
+apps/jeditor/*_cache.json
+apps/jeditor/jeditor_requests.csv
+apps/jeditor/data*.html
+apps/jse/*_dryrun.html
+apps/project_analysis/analysis_*
+apps/project_analysis/jira_project_usage_report.html
+apps/rich_filter/report.html
+apps/wave/wave2_report/*/
+apps/wave/wave2_report/*.json
+apps/wave/wave2_report/*.html
+apps/wave/wave2_report/macro_content.txt
+
+# ── Python / 도구 ──
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+.pytest_cache/
+.coverage
+htmlcov/
+.playwright/
+test-results/
+.antigravitycli/
+.idea/
+.vscode/
+*.swp
+*.tmp
+
+# ── OS ──
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db

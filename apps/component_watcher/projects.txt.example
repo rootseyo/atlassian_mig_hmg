@@ -1,0 +1,4 @@
+# Component Watcher 대상 Jira 프로젝트 키 목록 예시
+# 한 줄에 하나의 프로젝트 키를 작성합니다.
+PROJ_KEY_1
+PROJ_KEY_2

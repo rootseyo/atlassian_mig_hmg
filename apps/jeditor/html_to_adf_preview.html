@@ -1,0 +1,2264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'none'; media-src 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'" />
+  <meta name="referrer" content="no-referrer" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jira HTML → ADF Markdown 변환기 & 미리보기</title>
+  <style>
+    :root {
+      --primary: #0052cc;
+      --primary-hover: #0747a6;
+      --primary-light: #deebff;
+      --success: #00875a;
+      --success-light: #e3fcef;
+      --warning: #ffab00;
+      --danger: #de350b;
+      --text-main: #172b4d;
+      --text-sub: #5e6c84;
+      --bg-main: #f4f5f7;
+      --bg-card: #ffffff;
+      --border-color: #dfe1e6;
+      --border-hover: #b3bac5;
+      --code-bg: #f4f5f7;
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --shadow-sm: 0 1px 2px rgba(9, 30, 66, 0.08);
+      --shadow-md: 0 4px 12px rgba(9, 30, 66, 0.12);
+      --font-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: SFMono-Medium, "SF Mono", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      overflow-y: scroll;
+    }
+
+    body {
+      font-family: var(--font-stack);
+      color: var(--text-main);
+      background-color: var(--bg-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* 상단 헤더 */
+    header {
+      background-color: #0747a6;
+      color: #ffffff;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      background: #ffffff;
+      color: #0747a6;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-text h1 {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      line-height: 1.2;
+    }
+
+    .brand-text p {
+      font-size: 12px;
+      color: #deebff;
+      line-height: 1.2;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* 버튼 스타일 */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+      text-decoration: none;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background-color: #0052cc;
+      color: #ffffff;
+      border-color: #0052cc;
+    }
+    .btn-primary:hover {
+      background-color: #0747a6;
+      border-color: #0747a6;
+    }
+
+    .btn-highlight {
+      background-color: #ffab00;
+      color: #172b4d;
+      border-color: #ffab00;
+    }
+    .btn-highlight:hover {
+      background-color: #ff9900;
+    }
+
+    .btn-secondary {
+      background-color: #ffffff;
+      color: #172b4d;
+      border-color: var(--border-color);
+    }
+    .btn-secondary:hover {
+      background-color: #ebecf0;
+      border-color: var(--border-hover);
+    }
+
+    .btn-ghost-light {
+      background-color: rgba(255, 255, 255, 0.15);
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+    .btn-ghost-light:hover {
+      background-color: rgba(255, 255, 255, 0.25);
+    }
+
+    .btn-sm {
+      padding: 4px 10px;
+      font-size: 12px;
+    }
+
+    /* 메인 워크스페이스 레이아웃 (좌우 2분할) */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 16px;
+      padding: 16px;
+      height: auto;
+      min-height: 500px;
+    }
+
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+        height: auto;
+      }
+    }
+
+    .panel {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      overflow: visible;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    .panel-header {
+      padding: 10px 16px;
+      background-color: #fafbfc;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 10px;
+      background-color: #ebecf0;
+      color: var(--text-sub);
+    }
+    .badge-blue {
+      background-color: var(--primary-light);
+      color: var(--primary);
+    }
+    .badge-green {
+      background-color: var(--success-light);
+      color: var(--success);
+    }
+
+    /* 탭 헤더 */
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sub);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover {
+      color: var(--primary);
+      background-color: #ebecf0;
+    }
+    .tab-btn.active {
+      color: var(--primary);
+      border-bottom-color: var(--primary);
+      background-color: #ffffff;
+    }
+
+    /* 입력 툴바 (샘플 데이터 등) */
+    .toolbar {
+      padding: 8px 16px;
+      background-color: #ffffff;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .toolbar-label {
+      font-size: 12px;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    /* 패널 본문 */
+    .panel-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: visible;
+      min-width: 0;
+      min-height: 0;
+    }
+
+    /* 텍스트 영역 */
+    .editor-textarea {
+      flex: none;
+      display: block;
+      width: 100%;
+      min-height: 400px;
+      overflow: hidden;
+      border: none;
+      outline: none;
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--text-main);
+      background-color: #ffffff;
+      resize: none;
+    }
+    .editor-textarea:focus {
+      background-color: #fafbfc;
+    }
+
+    /* 우측 탭 컨텐츠 영역 */
+    .tab-content {
+      flex: none;
+      overflow: visible;
+      min-width: 0;
+      padding: 16px;
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+    }
+
+    /* Markdown 및 JSON 뷰어 */
+    #tab-markdown,
+    #tab-json {
+      padding: 0;
+      background-color: #fafbfc;
+    }
+    .markdown-code,
+    .json-code {
+      margin: 0;
+      padding: 16px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.55;
+      color: #172b4d;
+      white-space: pre-wrap;
+      word-break: break-all;
+      background-color: #ffffff;
+      min-height: 100%;
+    }
+
+    /* Jira Visual Render 프리뷰 스타일 (Jira Cloud ADF 테마) */
+    .adf-preview {
+      font-size: 14px;
+      line-height: 1.6;
+      color: #172b4d;
+      background-color: #ffffff;
+    }
+
+    .adf-preview h1 {
+      font-size: 24px;
+      font-weight: 600;
+      color: #172b4d;
+      margin: 16px 0 8px 0;
+      border-bottom: 1px solid #ebecf0;
+      padding-bottom: 4px;
+    }
+    .adf-preview h2 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #172b4d;
+      margin: 14px 0 6px 0;
+    }
+    .adf-preview h3 {
+      font-size: 16px;
+      font-weight: 600;
+      color: #172b4d;
+      margin: 12px 0 6px 0;
+    }
+    .adf-preview h4 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #172b4d;
+      margin: 10px 0 4px 0;
+    }
+    .adf-preview p {
+      margin-bottom: 8px;
+    }
+    .adf-preview p:last-child {
+      margin-bottom: 0;
+    }
+
+    .adf-preview a {
+      color: #0052cc;
+      text-decoration: underline;
+    }
+    .adf-preview a:hover {
+      color: #0747a6;
+    }
+
+    .adf-preview ul, .adf-preview ol {
+      margin: 6px 0 10px 24px;
+    }
+    .adf-preview li {
+      margin-bottom: 4px;
+    }
+
+    .adf-preview blockquote {
+      border-left: 3px solid #4c9aff;
+      padding: 4px 12px;
+      margin: 10px 0;
+      color: #5e6c84;
+      background-color: #f4f5f7;
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+    }
+
+    .adf-preview pre.adf-codeblock {
+      background-color: #f4f5f7;
+      border: 1px solid #dfe1e6;
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      margin: 10px 0;
+      overflow-x: auto;
+    }
+
+    .adf-preview hr.adf-rule {
+      border: none;
+      border-top: 1px solid #dfe1e6;
+      margin: 16px 0;
+    }
+
+    /* ADF 표 스타일 */
+    .adf-preview table.adf-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 13px;
+      border: 1px solid #dfe1e6;
+    }
+    .adf-preview table.adf-table th,
+    .adf-preview table.adf-table td {
+      border: 1px solid #dfe1e6;
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .adf-preview table.adf-table th {
+      background-color: #f4f5f7;
+      font-weight: 600;
+      color: #172b4d;
+    }
+
+    .adf-preview code {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background-color: #f4f5f7;
+      border-radius: 3px;
+      padding: 1px 4px;
+      color: #172b4d;
+    }
+
+    /* ADF 인스펙터/통계 탭 */
+    .inspector-card {
+      background: #fafbfc;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .inspector-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+    }
+    .stat-item {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+    .stat-num {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .stat-desc {
+      font-size: 11px;
+      color: var(--text-sub);
+    }
+
+    /* 하단 상태바 */
+    .panel-footer {
+      padding: 8px 16px;
+      background-color: #fafbfc;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-sub);
+    }
+
+    /* 플로팅 알림 토스트 */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background-color: #172b4d;
+      color: #ffffff;
+      padding: 12px 20px;
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-md);
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      z-index: 1000;
+      pointer-events: none;
+    }
+    #toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+    #toast.success {
+      background-color: #006644;
+    }
+
+    /* 드래그 앤 드롭 오버레이 */
+    .drop-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(222, 235, 255, 0.9);
+      border: 2px dashed #0052cc;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      font-weight: 700;
+      color: #0052cc;
+      z-index: 10;
+    }
+    .panel-body.dragover .drop-overlay {
+      display: flex;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 헤더 영역 -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">M</div>
+      <div class="brand-text">
+        <h1>Jira HTML → ADF Markdown 변환기 & 미리보기</h1>
+        <p>JEditor HTML을 Jira 기본값용 Wiki 문법, Markdown 및 ADF로 변환</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="btn btn-highlight" id="btn-copy-md" title="선택한 형식의 변환 결과를 복사합니다.">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+        결과 복사
+      </button>
+      <button type="button" class="btn btn-ghost-light btn-sm" id="btn-download-md" title="변환 결과 파일로 저장">
+        결과 다운로드
+      </button>
+      <button type="button" class="btn btn-ghost-light btn-sm" id="btn-copy-adf" title="ADF JSON 복사">
+        ADF JSON 복사
+      </button>
+      <button type="button" class="btn btn-ghost-light btn-sm" id="btn-download-json" title="ADF JSON 파일로 저장">
+        JSON 다운로드
+      </button>
+    </div>
+  </header>
+
+  <!-- 메인 워크스페이스 -->
+  <main>
+    <!-- 좌측: HTML 입력 패널 -->
+    <section class="panel" aria-label="HTML 입력 영역">
+      <div class="panel-header">
+        <div class="panel-title">
+          <span>HTML 소스 입력</span>
+          <span class="badge" id="html-badge">대기 중</span>
+        </div>
+        <div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-clear">지우기</button>
+        </div>
+      </div>
+
+      <!-- 샘플 불러오기 툴바 -->
+      <div class="toolbar">
+        <span class="toolbar-label">샘플 템플릿:</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="sample-table">표 & 서식 (JEditor)</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="sample-estrack">ESTRACK 사양서 (실제)</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="sample-code">코드 & 목록</button>
+      </div>
+
+      <details style="padding: 8px 16px; border-bottom: 1px solid #dfe1e6; font-size: 13px;">
+        <summary>마이그레이션 주소 변환 설정</summary>
+        <div style="display: grid; gap: 6px; padding-top: 8px;">
+          <label>Jira 원본 주소 <input id="migration-jira-source" type="url" placeholder="https://jira.example.com" style="width:100%"></label>
+          <label>Confluence 원본 주소 <input id="migration-confluence-source" type="url" placeholder="https://confluence.example.com" style="width:100%"></label>
+          <label>Cloud 주소 <input id="migration-cloud" type="url" placeholder="https://example.atlassian.net" style="width:100%"></label>
+          <div><button type="button" class="btn btn-secondary btn-sm" id="mapping-reload">Confluence 매핑 다시 불러오기</button>
+            <label>또는 매핑 HTML 선택 <input id="mapping-file" type="file" accept=".html,.htm,text/html"></label></div>
+          <div id="mapping-status" role="status">Confluence 매핑 로딩 중…</div>
+          <div>Jira 이슈 키는 동일하게 유지합니다. Confluence는 페이지 ID 매핑이 있는 링크만 변환합니다. 원본 주소는 경로까지 정확히 입력하세요.</div>
+        </div>
+      </details>
+
+      <div style="padding:8px 16px; border-bottom:1px solid #dfe1e6; font-size:13px;">
+        <label>기본값 보고서 일괄 변환 <input type="file" id="default-report-file" accept=".html,.htm,text/html"></label>
+        <button type="button" class="btn btn-secondary btn-sm" id="convert-default-report">선택한 형식으로 JSON 다운로드</button>
+        <div id="default-report-status" role="status">default_values.html을 선택하세요. 데이터는 브라우저에서만 처리됩니다.</div>
+      </div>
+
+      <div class="panel-body" id="html-drop-zone">
+        <div class="drop-overlay">HTML 파일을 여기에 놓으세요</div>
+        <textarea
+          id="html-input"
+          class="editor-textarea"
+          placeholder="여기에 Jira Server/DC의 HTML 텍스트 또는 JEditor 본문을 붙여넣으세요... (실시간으로 우측에 변환됩니다)"
+          spellcheck="false"
+          autocorrect="off"
+          autocapitalize="off"
+        ></textarea>
+      </div>
+
+      <div class="panel-footer">
+        <span id="html-stats">0 글자 | 0 줄</span>
+        <span>입력과 변환은 브라우저에서 처리되며 자동 저장되지 않습니다.</span>
+      </div>
+    </section>
+
+    <!-- 우측: ADF Markdown & 미리보기 & JSON 패널 -->
+    <section class="panel" aria-label="ADF 결과 영역">
+      <div class="panel-header">
+        <div class="tabs" role="tablist">
+          <label style="font-size:12px; white-space:nowrap;">출력 형식 <select id="output-format"><option value="wiki">Jira 기본값 (Wiki)</option><option value="markdown">ADF Markdown</option></select></label>
+          <button type="button" class="tab-btn active" role="tab" id="tab-btn-markdown" data-target="tab-markdown">변환 결과</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-preview" data-target="tab-preview">Jira 미리보기</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-json" data-target="tab-json">ADF JSON</button>
+          <button type="button" class="tab-btn" role="tab" id="tab-btn-inspect" data-target="tab-inspect">노드 분석</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-preview">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            결과 복사
+          </button>
+        </div>
+      </div>
+
+      <div class="panel-body">
+        <!-- 탭 1: ADF Markdown 뷰어 (기본 활성화) -->
+        <div class="tab-content active" id="tab-markdown">
+          <pre class="markdown-code"><code id="adf-md-output">좌측에 HTML을 입력하면 여기에 변환된 Markdown이 표시됩니다.</code></pre>
+        </div>
+
+        <!-- 탭 2: Jira Cloud 렌더링 미리보기 -->
+        <div class="tab-content" id="tab-preview">
+          <div class="adf-preview" id="adf-render-container">
+            <p style="color: #6b778c; text-align: center; margin-top: 60px;">
+              좌측에 HTML 텍스트를 입력하면 Jira Cloud 형식의 실시간 미리보기가 표시됩니다.
+            </p>
+          </div>
+        </div>
+
+        <!-- 탭 3: ADF JSON 뷰어 -->
+        <div class="tab-content" id="tab-json">
+          <pre class="json-code"><code id="adf-json-output">{\n  "version": 1,\n  "type": "doc",\n  "content": [\n    {\n      "type": "paragraph",\n      "content": []\n    }\n  ]\n}</code></pre>
+        </div>
+
+        <!-- 탭 4: 노드 구조 분석 (Inspector) -->
+        <div class="tab-content" id="tab-inspect">
+          <div class="inspector-card">
+            <div class="inspector-title">문서 요약 (Document Stats)</div>
+            <div class="stat-grid">
+              <div class="stat-item">
+                <div class="stat-num" id="stat-total-blocks">0</div>
+                <div class="stat-desc">최상위 블록 수</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-num" id="stat-paragraphs">0</div>
+                <div class="stat-desc">문단 (paragraphs)</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-num" id="stat-tables">0</div>
+                <div class="stat-desc">표 (tables)</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-num" id="stat-headings">0</div>
+                <div class="stat-desc">제목 (headings)</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-num" id="stat-lists">0</div>
+                <div class="stat-desc">목록 (lists)</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-num" id="stat-codeblocks">0</div>
+                <div class="stat-desc">코드블록 (code)</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="inspector-card">
+            <div class="inspector-title">ADF 사양 적합성 검증</div>
+            <div id="inspector-validation" style="font-size: 13px; color: var(--text-sub);">
+              • Root schema: <code>doc (version: 1)</code><br>
+              • 표준 Cloud REST API 호환: <b>적합</b>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-footer">
+        <span id="adf-status-label">변환 준비 완료</span>
+        <span id="adf-calc-time">소요 시간: 0ms</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" role="status" aria-live="polite">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+    <span id="toast-message">클립보드에 복사되었습니다!</span>
+  </div>
+
+  <!-- JavaScript 변환 엔진 및 UI 로직 -->
+  <script>
+    (function () {
+      'use strict';
+
+      // 주소는 명시적으로 지정한 원본에 대해서만 변경한다.
+      let pageMappings = new Map();
+      let mappingLoadVersion = 0;
+      let mappingStatus;
+      function parsePageMappings(text) {
+        const mappings = new Map();
+        const conflicts = new Set();
+        // fetch_id_mappings.py가 생성한 단일 행 형식. DOM 전체를 만들지 않아 대용량 파일도 처리한다.
+        const row = /<tr\b[^>]*>\s*<td\b[^>]*>\s*confluence:page\s*<\/td>\s*<td\b[^>]*>\s*(\d+)\s*<\/td>\s*<td\b[^>]*>\s*(\d+)\s*<\/td>\s*<\/tr>/gi;
+        let match;
+        while ((match = row.exec(text))) {
+          if (mappings.has(match[1]) && mappings.get(match[1]) !== match[2]) conflicts.add(match[1]);
+          else mappings.set(match[1], match[2]);
+        }
+        conflicts.forEach(id => mappings.delete(id));
+        if (!mappings.size) throw new Error('confluence:page 매핑 행을 찾지 못했습니다.');
+        return { mappings, conflicts: conflicts.size };
+      }
+      async function loadPageMappings(file) {
+        const version = ++mappingLoadVersion;
+        mappingStatus.textContent = 'Confluence 매핑 로딩 중…';
+        try {
+          let text;
+          if (file) text = await file.text();
+          else {
+            const response = await fetch('../confluence-id-mappings-confluence-page.html');
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            text = await response.text();
+          }
+          const result = parsePageMappings(text);
+          if (version !== mappingLoadVersion) return;
+          pageMappings = result.mappings;
+          mappingStatus.textContent = `Confluence 매핑 ${pageMappings.size.toLocaleString()}개 로드${result.conflicts ? ` (충돌 ${result.conflicts}개 제외)` : ''}`;
+        } catch (error) {
+          if (version !== mappingLoadVersion) return;
+          pageMappings = new Map();
+          mappingStatus.textContent = `매핑 로드 실패: ${error.message}. 매핑 HTML을 직접 선택하세요.`;
+        }
+        updateConversion();
+      }
+      function configuredBase(id) {
+        try {
+          const url = new URL(document.getElementById(id).value.trim());
+          if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return null;
+          return url.origin + url.pathname.replace(/\/+$/, '');
+        } catch (_) { return null; }
+      }
+      function migrateUrl(value) {
+        let url;
+        try { url = new URL(value); } catch (_) { return value; }
+        if (!['http:', 'https:'].includes(url.protocol)) return value;
+        const cloud = configuredBase('migration-cloud');
+        if (!cloud) return value;
+        const jira = configuredBase('migration-jira-source');
+        const confluence = configuredBase('migration-confluence-source');
+        const source = url.origin + url.pathname;
+        if (jira && source.startsWith(jira + '/')) {
+          const path = source.slice(jira.length);
+          if (/^\/browse\/[A-Za-z][A-Za-z0-9_]*-\d+\/?$/i.test(path)) return cloud + path + url.search + url.hash;
+        }
+        if (confluence && source.startsWith(confluence + '/')) {
+          const path = source.slice(confluence.length);
+          let id = null;
+          if (/^\/pages\/viewpage\.action$/i.test(path)) id = url.searchParams.get('pageId');
+          else {
+            const match = path.match(/^\/pages\/(?:viewpage\.action\/|)(\d+)(?:\/|$)/i) || path.match(/^\/spaces\/[^/]+\/pages\/(\d+)(?:\/|$)/i);
+            if (match) id = match[1];
+          }
+          const target = id && pageMappings.get(id);
+          if (target) {
+            const params = new URLSearchParams(url.search);
+            params.delete('pageId');
+            const query = params.toString();
+            return cloud.replace(/\/wiki$/i, '') + '/wiki/pages/viewpage.action?pageId=' + target + (query ? '&' + query : '') + url.hash;
+          }
+        }
+        return value;
+      }
+      function migrateDocumentLinks(body) {
+        body.querySelectorAll('a[href]').forEach(link => {
+          const href = link.getAttribute('href');
+          link.setAttribute('href', migrateUrl(href));
+        });
+        const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          if (node.parentElement.closest('code, pre, script, style')) continue;
+          node.nodeValue = node.nodeValue.replace(/https?:\/\/[^\s<>"']+/gi, raw => {
+            const suffix = (raw.match(/[.,;!?]+$/) || [''])[0];
+            return migrateUrl(suffix ? raw.slice(0, -suffix.length) : raw) + suffix;
+          });
+        }
+      }
+
+      // =========================================================================
+      // 1. HTML → ADF 변환기 핵심 엔진 (JavaScript 포팅)
+      // =========================================================================
+      function htmlToAdf(rawHtml) {
+        if (!rawHtml || typeof rawHtml !== 'string' || !rawHtml.trim()) {
+          return {
+            version: 1,
+            type: 'doc',
+            content: [{ type: 'paragraph', content: [] }]
+          };
+        }
+
+        // HTML 전처리 (br 닫힘 태그 등 표준화)
+        let cleanHtml = rawHtml
+          .replace(/<\/br\s*>/gi, '<br/>')
+          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+          .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '');
+
+        const parser = new DOMParser();
+        const parsedDoc = parser.parseFromString(cleanHtml, 'text/html');
+        const body = parsedDoc.body;
+        migrateDocumentLinks(body);
+
+        // 숨겨진 요소 제거
+        body.querySelectorAll('script, style, iframe, object, head, .jeditor-template-watermark').forEach(el => el.remove());
+        body.querySelectorAll('*').forEach(el => {
+          if (el.style && el.style.display === 'none') {
+            el.remove();
+          }
+        });
+        // 체크 상태를 보존하는 표시용 기호. 입력 위젯을 만들지 않아 표·ADF·Wiki 모두에서 표시 가능.
+        body.querySelectorAll('input').forEach(input => {
+          if ((input.getAttribute('type') || '').trim().toLowerCase() !== 'checkbox') return;
+          if (input.hasAttribute('hidden')) { input.remove(); return; }
+          input.replaceWith(document.createTextNode('• '));
+        });
+
+        // 색상 정규화 (#hex)
+        function normalizeColor(val) {
+          if (!val) return null;
+          val = val.trim().toLowerCase().replace('!important', '').trim();
+          const colorMap = {
+            white: '#ffffff', black: '#000000', red: '#ff0000', yellow: '#ffff00',
+            blue: '#0052cc', green: '#00875a', gray: '#808080', grey: '#808080',
+            orange: '#ff5630', purple: '#6554c0', teal: '#00b8d9'
+          };
+          if (colorMap[val]) return colorMap[val];
+          if (/^#[0-9a-f]{3}$/i.test(val)) {
+            return '#' + val.slice(1).split('').map(c => c + c).join('').toLowerCase();
+          }
+          if (/^#[0-9a-f]{6}$/i.test(val)) return val.toLowerCase();
+          const rgb = val.match(/^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i);
+          if (rgb) {
+            const r = parseInt(rgb[1], 10), g = parseInt(rgb[2], 10), b = parseInt(rgb[3], 10);
+            if (r <= 255 && g <= 255 && b <= 255) {
+              return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('').toLowerCase();
+            }
+          }
+          return null;
+        }
+
+        function normalizeMailtoHref(value) {
+          const href = (value || '').trim();
+          if (!/^mailto:/i.test(href)) return href;
+          const target = href.slice(7);
+          const question = target.indexOf('?');
+          const recipientPart = question < 0 ? target : target.slice(0, question);
+          let recipients;
+          try { recipients = decodeURIComponent(recipientPart); } catch (_) { return ''; }
+          recipients = recipients.replace(/[\u200b-\u200d\ufeff]/g, '').trim();
+          const addresses = recipients.split(',').map(address => address.trim());
+          // 주소가 없거나 손상된 링크는 표시 문구만 유지한다. 주소를 추정하지 않는다.
+          if (!addresses.length || addresses.some(address => !/^[^\s@<>"',;?]+@[^\s@<>"',;?]+$/.test(address))) return '';
+          const query = question < 0 ? '' : target.slice(question).replace(/[\r\n]/g, '');
+          return 'mailto:' + addresses.join(',') + query;
+        }
+
+        function isMailIcon(node) {
+          return node.nodeName.toLowerCase() === 'img' &&
+            /(?:^|\/)mail_small\.gif(?:[?#]|$)/i.test((node.getAttribute('src') || '').trim());
+        }
+
+        // 요소에서 ADF Marks 추출
+        function getElementMarks(el, currentMarks) {
+          const marks = currentMarks ? [...currentMarks] : [];
+          if (!el || el.nodeType !== Node.ELEMENT_NODE) return marks;
+
+          const tag = el.nodeName.toLowerCase();
+          if (tag === 'b' || tag === 'strong') marks.push({ type: 'strong' });
+          if (tag === 'i' || tag === 'em') marks.push({ type: 'em' });
+          if (tag === 'u') marks.push({ type: 'underline' });
+          if (tag === 's' || tag === 'strike' || tag === 'del') marks.push({ type: 'strike' });
+          if (tag === 'code') marks.push({ type: 'code' });
+          if (tag === 'sub') marks.push({ type: 'subsup', attrs: { type: 'sub' } });
+          if (tag === 'sup') marks.push({ type: 'subsup', attrs: { type: 'sup' } });
+
+          if (tag === 'a' && el.getAttribute('href')) {
+            const href = normalizeMailtoHref(el.getAttribute('href'));
+            if (href && !/^javascript:/i.test(href)) {
+              marks.push({ type: 'link', attrs: { href: href } });
+            }
+          }
+
+          if (tag === 'font' && el.getAttribute('color')) {
+            const c = normalizeColor(el.getAttribute('color'));
+            if (c) marks.push({ type: 'textColor', attrs: { color: c } });
+          }
+
+          if (el.style) {
+            if (el.style.color) {
+              const c = normalizeColor(el.style.color);
+              if (c) marks.push({ type: 'textColor', attrs: { color: c } });
+            }
+            if (el.style.fontWeight === 'bold' || parseInt(el.style.fontWeight, 10) >= 600) {
+              marks.push({ type: 'strong' });
+            }
+            if (el.style.fontStyle === 'italic') {
+              marks.push({ type: 'em' });
+            }
+            if (el.style.textDecoration && el.style.textDecoration.includes('underline')) {
+              marks.push({ type: 'underline' });
+            }
+            if (el.style.textDecoration && (el.style.textDecoration.includes('line-through') || el.style.textDecoration.includes('strike'))) {
+              marks.push({ type: 'strike' });
+            }
+            if (el.style.backgroundColor) {
+              const bg = normalizeColor(el.style.backgroundColor);
+              if (bg && bg !== '#ffffff' && bg !== 'transparent') {
+                marks.push({ type: 'backgroundColor', attrs: { color: bg } });
+              }
+            }
+          }
+
+          // 중복 mark 제거
+          const deduped = new Map();
+          marks.forEach(m => deduped.set(m.type, m));
+          return Array.from(deduped.values());
+        }
+
+        const BLOCK_TAGS = new Set([
+          'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+          'table', 'ul', 'ol', 'pre', 'blockquote', 'hr', 'section', 'article', 'header', 'footer'
+        ]);
+
+        function hasBlockChild(node) {
+          if (!node || node.nodeType !== Node.ELEMENT_NODE) return false;
+          if (BLOCK_TAGS.has(node.nodeName.toLowerCase())) return true;
+          for (let i = 0; i < node.childNodes.length; i++) {
+            if (hasBlockChild(node.childNodes[i])) return true;
+          }
+          return false;
+        }
+
+        // 인라인 파싱
+        function parseInline(node, currentMarks) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const rawText = node.textContent;
+            if (!rawText) return [];
+            // nbsp 정규화
+            const text = rawText.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ');
+            const res = { type: 'text', text: text };
+            if (currentMarks && currentMarks.length > 0) {
+              res.marks = currentMarks;
+            }
+            return [res];
+          }
+
+          if (node.nodeType !== Node.ELEMENT_NODE) return [];
+
+          const tag = node.nodeName.toLowerCase();
+          if (tag === 'br') {
+            return [{ type: 'hardBreak' }];
+          }
+
+          if (tag === 'img') {
+            // 외부 메일 아이콘은 이미지 URL이나 링크 대신 일반 이모지로 출력한다.
+            if (isMailIcon(node)) return [{ type: 'text', text: '📨' }];
+            const src = node.getAttribute('src') || '';
+            const alt = node.getAttribute('alt') || '이미지';
+            if (src) {
+              return [{ type: 'text', text: `[${alt}]`, marks: [{ type: 'link', attrs: { href: src } }] }];
+            }
+            return [];
+          }
+
+          const marks = getElementMarks(node, currentMarks);
+          let inlines = [];
+          for (let i = 0; i < node.childNodes.length; i++) {
+            inlines = inlines.concat(parseInline(node.childNodes[i], marks));
+          }
+          if (tag === 'a' && /^mailto:/i.test((node.getAttribute('href') || '').trim())) {
+            // 들여쓰기·개행에서 생긴 링크 앞뒤 공백 제거. 아이콘은 링크와 분리 유지.
+            while (inlines[0]?.type === 'text' && !inlines[0].text.trim()) inlines.shift();
+            while (inlines[inlines.length - 1]?.type === 'text' && !inlines[inlines.length - 1].text.trim()) inlines.pop();
+            if (inlines[0]?.type === 'text') inlines[0] = {...inlines[0], text: inlines[0].text.trimStart()};
+            const last = inlines.length - 1;
+            if (inlines[last]?.type === 'text') inlines[last] = {...inlines[last], text: inlines[last].text.trimEnd()};
+            for (let i = 1; i < inlines.length; i++) {
+              if (inlines[i - 1].type === 'text' && inlines[i].type === 'text' && /\s$/.test(inlines[i - 1].text)) {
+                inlines[i] = {...inlines[i], text: inlines[i].text.trimStart()};
+              }
+            }
+          }
+          return inlines;
+        }
+
+        // 인접 텍스트 노드 병합
+        function mergeInlines(inlines) {
+          const merged = [];
+          for (let item of inlines) {
+            if (item.type === 'text') {
+              if (item.text === '') continue;
+              const prev = merged[merged.length - 1];
+              if (prev && prev.type === 'text') {
+                const prevMarks = JSON.stringify(prev.marks || []);
+                const currMarks = JSON.stringify(item.marks || []);
+                if (prevMarks === currMarks) {
+                  prev.text += item.text;
+                  continue;
+                }
+              }
+            }
+            merged.push(item);
+          }
+          return merged;
+        }
+
+        // 일부 JEditor 템플릿은 코드가 아닌 글머리표 안내문에 pre를 사용합니다.
+        // 명시적인 코드 표시는 건드리지 않고, 글머리표로 시작하는 경우만 변환합니다.
+        function parsePreList(node, currentMarks) {
+          if (node.hasAttribute('data-language') || node.querySelector('code')) return null;
+          const raw = node.textContent || '';
+          if (!/^\s*[-*]\s+\S/m.test(raw) || !/^\s*[-*]\s+\S/.test(raw)) return null;
+
+          const lines = [[]];
+          function collect(child, marks) {
+            if (child.nodeType === Node.TEXT_NODE) {
+              const chunks = child.textContent.replace(/\u00a0/g, ' ').split(/\r\n|\r|\n/);
+              chunks.forEach((chunk, index) => {
+                if (index) lines.push([]);
+                if (chunk) {
+                  const text = { type: 'text', text: chunk };
+                  if (marks && marks.length) text.marks = marks;
+                  lines[lines.length - 1].push(text);
+                }
+              });
+            } else if (child.nodeType === Node.ELEMENT_NODE) {
+              if (child.nodeName.toLowerCase() === 'br') { lines.push([]); return; }
+              if (isMailIcon(child)) { lines[lines.length - 1].push({type: 'text', text: '📨'}); return; }
+              const nextMarks = getElementMarks(child, marks);
+              child.childNodes.forEach(n => collect(n, nextMarks));
+            }
+          }
+          node.childNodes.forEach(child => collect(child, currentMarks));
+
+          const items = [];
+          let content = null;
+          function finishItem() {
+            if (content && content.length) {
+              items.push({ type: 'listItem', content: [{ type: 'paragraph', content: mergeInlines(content) }] });
+            }
+            content = null;
+          }
+          for (const line of lines) {
+            const lineText = line.map(part => part.text).join('');
+            if (!lineText.trim()) continue;
+            const bullet = lineText.match(/^\s*[-*]\s+/);
+            if (bullet) { finishItem(); content = []; }
+            if (!content) return null;
+            let skip = bullet ? bullet[0].length : (lineText.match(/^\s*/) || [''])[0].length;
+            const parts = line.map(part => {
+              const cut = Math.min(skip, part.text.length);
+              skip -= cut;
+              return { ...part, text: part.text.slice(cut).replace(/\s+/g, ' ') };
+            }).filter(part => part.text);
+            if (!parts.length) continue;
+            const last = parts[parts.length - 1];
+            last.text = last.text.replace(/\s+$/, '');
+            if (content.length && !/\s$/.test(content[content.length - 1].text)) {
+              content.push({ type: 'text', text: ' ' });
+            }
+            content.push(...parts);
+          }
+          finishItem();
+          return items.length ? { type: 'bulletList', content: items } : null;
+        }
+
+        // 블록 레벨 파싱
+        function parseBlocks(nodes, currentMarks) {
+          const blocks = [];
+          let pendingInlines = [];
+
+          function flushInlines() {
+            if (pendingInlines.length > 0) {
+              const merged = mergeInlines(pendingInlines);
+              const hasVisible = merged.some(m => m.type === 'hardBreak' || (m.type === 'text' && m.text.trim().length > 0));
+              if (hasVisible) {
+                blocks.push({
+                  type: 'paragraph',
+                  content: merged
+                });
+              }
+              pendingInlines = [];
+            }
+          }
+
+          for (let i = 0; i < nodes.length; i++) {
+            const node = nodes[i];
+
+            if (node.nodeType === Node.TEXT_NODE) {
+              pendingInlines = pendingInlines.concat(parseInline(node, currentMarks));
+              continue;
+            }
+
+            if (node.nodeType !== Node.ELEMENT_NODE) continue;
+
+            const tag = node.nodeName.toLowerCase();
+
+            if (tag === 'br') {
+              pendingInlines.push({ type: 'hardBreak' });
+              continue;
+            }
+
+            if (tag === 'hr') {
+              flushInlines();
+              blocks.push({ type: 'rule' });
+              continue;
+            }
+
+            if (/^h[1-6]$/.test(tag)) {
+              flushInlines();
+              const level = parseInt(tag[1], 10);
+              let headingInlines = [];
+              for (let j = 0; j < node.childNodes.length; j++) {
+                headingInlines = headingInlines.concat(parseInline(node.childNodes[j], currentMarks));
+              }
+              blocks.push({
+                type: 'heading',
+                attrs: { level: level },
+                content: mergeInlines(headingInlines)
+              });
+              continue;
+            }
+
+            if (tag === 'pre') {
+              flushInlines();
+              const preList = parsePreList(node, currentMarks);
+              if (preList) {
+                blocks.push(preList);
+                continue;
+              }
+              const codeText = node.textContent || '';
+              const codeBlock = {
+                type: 'codeBlock',
+                content: codeText ? [{ type: 'text', text: codeText }] : []
+              };
+              const lang = node.getAttribute('data-language') || (node.querySelector('code') ? node.querySelector('code').className.replace(/language-/, '') : null);
+              if (lang) codeBlock.attrs = { language: lang };
+              blocks.push(codeBlock);
+              continue;
+            }
+
+            if (tag === 'blockquote') {
+              flushInlines();
+              let innerBlocks = parseBlocks(node.childNodes, currentMarks);
+              if (innerBlocks.length === 0) innerBlocks = [{ type: 'paragraph', content: [] }];
+              blocks.push({
+                type: 'blockquote',
+                content: innerBlocks
+              });
+              continue;
+            }
+
+            if (tag === 'ul' || tag === 'ol') {
+              flushInlines();
+              const isOrdered = tag === 'ol';
+              const listItems = [];
+              const lis = node.querySelectorAll(':scope > li');
+              lis.forEach(li => {
+                let liBlocks = parseBlocks(li.childNodes, currentMarks);
+                if (liBlocks.length === 0) {
+                  liBlocks = [{ type: 'paragraph', content: [] }];
+                } else if (liBlocks[0].type !== 'paragraph') {
+                  liBlocks.unshift({ type: 'paragraph', content: [] });
+                }
+                listItems.push({
+                  type: 'listItem',
+                  content: liBlocks
+                });
+              });
+              if (listItems.length > 0) {
+                const listNode = {
+                  type: isOrdered ? 'orderedList' : 'bulletList',
+                  content: listItems
+                };
+                if (isOrdered && node.getAttribute('start')) {
+                  const s = parseInt(node.getAttribute('start'), 10);
+                  if (!isNaN(s)) listNode.attrs = { order: s };
+                }
+                blocks.push(listNode);
+              }
+              continue;
+            }
+
+            if (tag === 'table') {
+              flushInlines();
+              const rows = [];
+              const trs = node.querySelectorAll('tr');
+              trs.forEach(tr => {
+                if (tr.closest('table') !== node) return; // 중첩 테이블 방지
+                const cells = [];
+                tr.querySelectorAll(':scope > td, :scope > th').forEach(cell => {
+                  const isHeader = cell.nodeName.toLowerCase() === 'th';
+                  let cellBlocks = parseBlocks(cell.childNodes, currentMarks);
+                  if (cellBlocks.length === 0) {
+                    cellBlocks = [{ type: 'paragraph', content: [] }];
+                  }
+
+                  const cellAttrs = {};
+                  const colspan = parseInt(cell.getAttribute('colspan'), 10);
+                  if (colspan > 1) cellAttrs.colspan = colspan;
+                  const rowspan = parseInt(cell.getAttribute('rowspan'), 10);
+                  if (rowspan > 1) cellAttrs.rowspan = rowspan;
+
+                  let bg = null;
+                  if (cell.style && cell.style.backgroundColor) {
+                    bg = normalizeColor(cell.style.backgroundColor);
+                  } else if (cell.getAttribute('bgcolor')) {
+                    bg = normalizeColor(cell.getAttribute('bgcolor'));
+                  }
+                  if (bg) cellAttrs.background = bg;
+
+                  const cellNode = {
+                    type: isHeader ? 'tableHeader' : 'tableCell',
+                    content: cellBlocks
+                  };
+                  if (Object.keys(cellAttrs).length > 0) {
+                    cellNode.attrs = cellAttrs;
+                  }
+                  cells.push(cellNode);
+                });
+                if (cells.length > 0) {
+                  rows.push({
+                    type: 'tableRow',
+                    content: cells
+                  });
+                }
+              });
+
+              if (rows.length > 0) {
+                blocks.push({
+                  type: 'table',
+                  attrs: { isNumberColumnEnabled: false, layout: 'default' },
+                  content: rows
+                });
+              }
+              continue;
+            }
+
+            if (hasBlockChild(node)) {
+              flushInlines();
+              const inner = parseBlocks(node.childNodes, getElementMarks(node, currentMarks));
+              blocks.push(...inner);
+              continue;
+            }
+
+            if (tag === 'p' || tag === 'div' || tag === 'section' || tag === 'article') {
+              flushInlines();
+              const inlines = parseInline(node, currentMarks);
+              const merged = mergeInlines(inlines);
+              blocks.push({
+                type: 'paragraph',
+                content: merged
+              });
+              continue;
+            }
+
+            // 기타 인라인 태그
+            pendingInlines = pendingInlines.concat(parseInline(node, currentMarks));
+          }
+
+          flushInlines();
+          return blocks;
+        }
+
+        let content = parseBlocks(body.childNodes);
+        if (!content || content.length === 0) {
+          content = [{ type: 'paragraph', content: [] }];
+        }
+
+        return {
+          version: 1,
+          type: 'doc',
+          content: content
+        };
+      }
+
+      // =========================================================================
+      // 2. ADF → Markdown 변환 엔진 (CommonMark / GFM / Jira Cloud 호환)
+      // =========================================================================
+      // 출력에 쓰이는 서식만 비교해 같은 서식의 인접 텍스트를 합친다.
+      function mergeOutputInlines(nodes, supportedMarks) {
+        const signature = node => JSON.stringify((node.marks || [])
+          .filter(mark => supportedMarks.includes(mark.type))
+          .map(mark => [mark.type, mark.type === 'link' ? mark.attrs?.href || '' :
+            mark.type === 'subsup' ? mark.attrs?.type || '' : ''])
+          .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))));
+        const result = [];
+        for (let index = 0; index < (nodes || []).length; index++) {
+          const node = nodes[index];
+          if (!node) continue;
+          if (node.type !== 'text') { result.push(node); continue; }
+          const previous = result[result.length - 1];
+          const next = nodes[index + 1];
+          // 공백 노드는 링크/코드 경계를 넘지 않을 때만 합친다.
+          const bridges = !(node.text || '').trim() &&
+            !(node.marks || []).some(mark => ['link', 'code'].includes(mark.type)) &&
+            previous?.type === 'text' && next?.type === 'text' && signature(previous) === signature(next);
+          if (previous?.type === 'text' && (signature(previous) === signature(node) || bridges)) {
+            previous.text += node.text || '';
+          } else result.push({...node});
+        }
+        return result;
+      }
+
+      // Wiki/Markdown은 병합 셀을 빈 칸으로 펼쳐 뒤쪽 열의 위치를 유지한다.
+      function tableOutputGrid(table) {
+        const rows = (table.content || []).filter(row => row.type === 'tableRow');
+        const grid = rows.map(() => []);
+        rows.forEach((row, r) => {
+          let column = 0;
+          for (const cell of row.content || []) {
+            const width = Math.max(1, Math.min(100, Number(cell.attrs?.colspan) || 1));
+            const height = Math.max(1, Math.min(rows.length - r, Number(cell.attrs?.rowspan) || 1));
+            while (Array.from({length: width}, (_, i) => grid[r][column + i]).some(value => value !== undefined)) column++;
+            for (let dr = 0; dr < height; dr++) {
+              for (let dc = 0; dc < width; dc++) {
+                grid[r + dr][column + dc] = {cell, blank: dr !== 0 || dc !== 0};
+              }
+            }
+            column += width;
+          }
+        });
+        const width = Math.max(0, ...grid.map(row => row.length));
+        return grid.map((row, index) => {
+          const padded = Array.from({length: width}, (_, column) => row[column] || {blank: true});
+          // 첫 행에 제목 셀이 부족하면 빈 칸을 앞에 배치해 본문과 열 수를 맞춘다.
+          // 예: [적용 기준(colspan=2), 근거 및 사유] → [빈 칸, 적용 기준, 근거 및 사유].
+          if (index === 0) {
+            const titles = padded.filter(slot => !slot.blank);
+            if (titles.length < width) {
+              const gapCell = titles.every(slot => slot.cell?.type === 'tableHeader') ? titles[0]?.cell : undefined;
+              return [...Array.from({length: width - titles.length}, () => ({blank: true, cell: gapCell})), ...titles];
+            }
+          }
+          return padded;
+        });
+      }
+
+      function adfToMarkdown(adfDoc) {
+        if (!adfDoc || !adfDoc.content || !Array.isArray(adfDoc.content) || adfDoc.content.length === 0) {
+          return '';
+        }
+
+        // 인라인 노드들을 Markdown 문자열로 변환
+        function renderInlinesToMd(inlines, context = {}) {
+          if (!inlines || !Array.isArray(inlines)) return '';
+          const grouped = mergeOutputInlines(inlines, ['strong', 'em', 'strike', 'code', 'underline', 'subsup', 'link']);
+          return grouped.map(node => renderInlineNodeToMd(node, context)).join('');
+        }
+
+        function renderInlineNodeToMd(node, context = {}) {
+          if (!node) return '';
+          if (node.type === 'hardBreak') {
+            // 표 내부에서는 항상 <br>, 일반 문단에서는 줄 끝 스페이스 2개 개행
+            return context.inTable ? '<br>' : '  \n';
+          }
+          if (node.type === 'mention') {
+            const text = node.attrs ? (node.attrs.text || node.attrs.id || '') : '';
+            return text.startsWith('@') ? text : `@${text}`;
+          }
+          if (node.type === 'emoji') {
+            return (node.attrs && (node.attrs.text || node.attrs.shortName)) || '';
+          }
+          if (node.type === 'text') {
+            let text = node.text || '';
+            if (context.inTable) {
+              // 표 내부 파이프(|) 문자 이스케이프 및 개행 방지
+              text = text.replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>');
+            }
+            if (!node.marks || node.marks.length === 0) {
+              return text;
+            }
+
+            // 마크 적용 시 앞뒤 공백 분리 (CommonMark/GFM 규격: ** text ** 는 볼드 서식이 깨짐)
+            const leadingMatch = text.match(/^\s+/);
+            const trailingMatch = text.match(/\s+$/);
+            const leadingSpace = leadingMatch ? leadingMatch[0] : '';
+            const trailingSpace = trailingMatch ? trailingMatch[0] : '';
+            const coreText = text.slice(leadingSpace.length, text.length - trailingSpace.length);
+            if (!coreText) {
+              return text; // 공백만 있는 경우 마크 없이 그대로 반환
+            }
+
+            // 정렬된 순서로 마크 감싸기:
+            // 1. code
+            // 2. sub / sup / underline
+            // 3. strike / em / strong
+            // 4. link
+            let formatted = coreText;
+
+            const hasCode = node.marks.some(m => m.type === 'code');
+            const hasSub = node.marks.some(m => m.type === 'subsup' && m.attrs && m.attrs.type === 'sub');
+            const hasSup = node.marks.some(m => m.type === 'subsup' && m.attrs && m.attrs.type === 'sup');
+            const hasUnderline = node.marks.some(m => m.type === 'underline');
+            const hasStrike = node.marks.some(m => m.type === 'strike');
+            const hasEm = node.marks.some(m => m.type === 'em');
+            const hasStrong = node.marks.some(m => m.type === 'strong');
+            const linkMark = node.marks.find(m => m.type === 'link');
+
+            if (hasCode) {
+              formatted = `\`${formatted}\``;
+            }
+            if (hasSub) {
+              formatted = `<sub>${formatted}</sub>`;
+            }
+            if (hasSup) {
+              formatted = `<sup>${formatted}</sup>`;
+            }
+            if (hasUnderline) {
+              formatted = `<u>${formatted}</u>`;
+            }
+            if (hasStrike) {
+              formatted = `~~${formatted}~~`;
+            }
+            if (hasEm) {
+              formatted = `*${formatted}*`;
+            }
+            if (hasStrong) {
+              formatted = `**${formatted}**`;
+            }
+            if (linkMark && linkMark.attrs && linkMark.attrs.href) {
+              formatted = `[${formatted}](${linkMark.attrs.href})`;
+            }
+
+            return leadingSpace + formatted + trailingSpace;
+          }
+          return '';
+        }
+
+        // 블록 노드들을 Markdown 문자열로 변환
+        function renderBlocksToMd(blocks, indent = '', context = {}) {
+          if (!blocks || !Array.isArray(blocks)) return '';
+          const parts = [];
+
+          for (let i = 0; i < blocks.length; i++) {
+            const block = blocks[i];
+            if (!block) continue;
+
+            switch (block.type) {
+              case 'paragraph': {
+                const text = renderInlinesToMd(block.content, context).trim();
+                parts.push(indent + text);
+                break;
+              }
+              case 'heading': {
+                const level = (block.attrs && block.attrs.level) ? Math.min(Math.max(block.attrs.level, 1), 6) : 1;
+                const prefix = '#'.repeat(level) + ' ';
+                const text = renderInlinesToMd(block.content, context).trim();
+                parts.push(indent + prefix + text);
+                break;
+              }
+              case 'codeBlock': {
+                const lang = (block.attrs && block.attrs.language) ? block.attrs.language : '';
+                const code = (block.content && block.content.length > 0)
+                  ? block.content.map(c => c.text || '').join('')
+                  : '';
+                parts.push(`${indent}\`\`\`${lang}\n${code}\n${indent}\`\`\``);
+                break;
+              }
+              case 'blockquote': {
+                const inner = renderBlocksToMd(block.content, '', context);
+                const quoted = inner.split('\n').map(line => `${indent}> ${line}`).join('\n');
+                parts.push(quoted);
+                break;
+              }
+              case 'rule': {
+                parts.push(`${indent}---`);
+                break;
+              }
+              case 'bulletList':
+              case 'orderedList': {
+                const isOrdered = block.type === 'orderedList';
+                let startNum = (isOrdered && block.attrs && block.attrs.order) ? block.attrs.order : 1;
+                const items = block.content || [];
+                const listParts = [];
+
+                items.forEach((item, idx) => {
+                  if (item.type !== 'listItem') return;
+                  const itemPrefix = isOrdered ? `${startNum + idx}. ` : `- `;
+                  const subIndent = indent + ' '.repeat(itemPrefix.length);
+
+                  const innerBlocks = item.content || [];
+                  const itemLines = [];
+
+                  innerBlocks.forEach((child, cIdx) => {
+                    if (cIdx === 0 && child.type === 'paragraph') {
+                      itemLines.push(indent + itemPrefix + renderInlinesToMd(child.content, context));
+                    } else if (child.type === 'bulletList' || child.type === 'orderedList') {
+                      itemLines.push(renderBlocksToMd([child], subIndent, context));
+                    } else {
+                      itemLines.push(renderBlocksToMd([child], subIndent, context));
+                    }
+                  });
+
+                  listParts.push(itemLines.join('\n'));
+                });
+
+                parts.push(listParts.join('\n'));
+                break;
+              }
+              case 'table': {
+                const tableMd = renderTableToMd(block, indent);
+                if (tableMd) parts.push(tableMd);
+                break;
+              }
+              case 'panel': {
+                const panelType = (block.attrs && block.attrs.panelType) ? block.attrs.panelType.toUpperCase() : 'NOTE';
+                const inner = renderBlocksToMd(block.content, '', context);
+                parts.push(`${indent}> [!${panelType}]\n${indent}> ` + inner.split('\n').join(`\n${indent}> `));
+                break;
+              }
+              default: {
+                if (block.content && Array.isArray(block.content)) {
+                  parts.push(renderBlocksToMd(block.content, indent, context));
+                }
+                break;
+              }
+            }
+          }
+
+          return parts.join('\n\n');
+        }
+
+        // 표(Table) 렌더링
+        function renderTableToMd(tableNode, indent = '') {
+          const slots = tableOutputGrid(tableNode);
+          if (!slots.length || !slots[0].length) return '';
+          const grid = slots.map(row => row.map(slot => {
+            if (slot.blank) return '';
+            return (slot.cell.content || []).map(block => block.type === 'paragraph'
+              ? renderInlinesToMd(block.content, {inTable: true})
+              : renderBlocksToMd([block], '', {inTable: true})).join('<br>').trim();
+          }));
+          const maxCols = grid[0].length;
+
+          // GFM 테이블 생성:
+          // 첫 번째 행을 Header로 사용하고, 바로 아래에 | --- | --- | 구분선 추가
+          const mdLines = [];
+          const headerRow = grid[0];
+          mdLines.push(indent + '| ' + headerRow.join(' | ') + ' |');
+          mdLines.push(indent + '| ' + Array(maxCols).fill('---').join(' | ') + ' |');
+
+          for (let r = 1; r < grid.length; r++) {
+            mdLines.push(indent + '| ' + grid[r].join(' | ') + ' |');
+          }
+
+          return mdLines.join('\n');
+        }
+
+        return renderBlocksToMd(adfDoc.content).trim();
+      }
+
+      // Jira Cloud Wiki Style Renderer의 기본값 입력에 사용하는 Jira Wiki 문법.
+      function adfToJiraWiki(doc) {
+        function inline(nodes, inTable = false) {
+          return mergeOutputInlines(nodes, ['strong', 'em', 'strike', 'code', 'underline', 'link']).map(node => {
+            if (node.type === 'hardBreak') return inTable ? '\\\\' : '\\\\' + '\n';
+            if (node.type !== 'text') return node.attrs?.text || '';
+            let value = node.text || '';
+            if (inTable) value = value.replace(/\|/g, '&#124;').replace(/\r?\n/g, ' ');
+            const leading = (value.match(/^\s*/) || [''])[0];
+            const trailing = (value.match(/\s*$/) || [''])[0];
+            let text = value.slice(leading.length, value.length - trailing.length);
+            if (!text) return value;
+            const marks = node.marks || [];
+            if (marks.some(m => m.type === 'code')) text = '{{' + text + '}}';
+            if (marks.some(m => m.type === 'underline')) text = '+' + text + '+';
+            if (marks.some(m => m.type === 'strike')) text = '-' + text + '-';
+            if (marks.some(m => m.type === 'em')) text = '_' + text + '_';
+            if (marks.some(m => m.type === 'strong')) text = '*' + text + '*';
+            const link = marks.find(m => m.type === 'link' && m.attrs?.href);
+            if (link) text = '[' + text + '|' + link.attrs.href + ']';
+            return leading + text + trailing;
+          }).join('');
+        }
+        function blocks(nodes, prefix = '') {
+          const out = [];
+          for (const node of nodes || []) {
+            if (node.type === 'paragraph') out.push(inline(node.content).trim());
+            else if (node.type === 'heading') out.push('h' + Math.min(6, Math.max(1, node.attrs?.level || 1)) + '. ' + inline(node.content).trim());
+            else if (node.type === 'codeBlock') out.push('{code' + (node.attrs?.language ? ':' + node.attrs.language : '') + '}\n' + (node.content || []).map(n => n.text || '').join('') + '\n{code}');
+            else if (node.type === 'rule') out.push('----');
+            else if (node.type === 'blockquote') out.push(blocks(node.content).split('\n').map(line => 'bq. ' + line).join('\n'));
+            else if (node.type === 'bulletList' || node.type === 'orderedList') {
+              const marker = prefix + (node.type === 'bulletList' ? '*' : '#');
+              const items = [];
+              for (const item of node.content || []) {
+                const children = item.content || [];
+                const first = children[0]?.type === 'paragraph' ? inline(children[0].content).trim() : '';
+                items.push(marker + ' ' + first);
+                for (const child of children.slice(first || children[0]?.type === 'paragraph' ? 1 : 0)) {
+                  items.push(blocks([child], marker));
+                }
+              }
+              out.push(items.join('\n'));
+            } else if (node.type === 'table') {
+              const rows = [];
+              for (const row of tableOutputGrid(node)) {
+                const sep = row.length && row.every(slot => slot.cell?.type === 'tableHeader') ? '||' : '|';
+                const values = row.map(slot => slot.blank ? ' ' : (slot.cell.content || []).map(block =>
+                  block.type === 'paragraph' ? inline(block.content, true).trim() : blocks([block]).replace(/\n/g, ' ')
+                ).join('\\\\') || ' ');
+                rows.push(sep + values.join(sep) + sep);
+              }
+              out.push(rows.join('\n'));
+            } else if (node.content) out.push(blocks(node.content, prefix));
+          }
+          return out.filter(Boolean).join('\n\n');
+        }
+        return blocks(doc?.content).trim();
+      }
+
+      // =========================================================================
+      // 3. ADF → 시각적 HTML 렌더러 (Jira Cloud 스타일 Visual Preview)
+      // =========================================================================
+      function adfToVisualHtml(adfDoc) {
+        if (!adfDoc || !adfDoc.content || !Array.isArray(adfDoc.content)) {
+          return '<p style="color: #6b778c; text-align: center;">내용이 없습니다.</p>';
+        }
+
+        function escapeHtml(str) {
+          if (!str) return '';
+          return str
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+        }
+
+        function renderInlines(inlines) {
+          if (!inlines || !Array.isArray(inlines)) return '';
+          return inlines.map(node => {
+            if (node.type === 'hardBreak') return '<br/>';
+            if (node.type === 'text') {
+              let html = escapeHtml(node.text || '');
+              if (node.marks && Array.isArray(node.marks)) {
+                node.marks.forEach(mark => {
+                  if (mark.type === 'strong') html = `<strong>${html}</strong>`;
+                  else if (mark.type === 'em') html = `<em>${html}</em>`;
+                  else if (mark.type === 'underline') html = `<u>${html}</u>`;
+                  else if (mark.type === 'strike') html = `<s>${html}</s>`;
+                  else if (mark.type === 'code') html = `<code>${html}</code>`;
+                  else if (mark.type === 'subsup') {
+                    const t = mark.attrs?.type === 'sub' ? 'sub' : 'sup';
+                    html = `<${t}>${html}</${t}>`;
+                  } else if (mark.type === 'link') {
+                    const href = escapeHtml(mark.attrs?.href || '#');
+                    html = `<a href="${href}" target="_blank" rel="noopener noreferrer">${html}</a>`;
+                  } else if (mark.type === 'textColor') {
+                    const col = escapeHtml(mark.attrs?.color || '');
+                    if (col) html = `<span style="color:${col};">${html}</span>`;
+                  } else if (mark.type === 'backgroundColor') {
+                    const bg = escapeHtml(mark.attrs?.color || '');
+                    if (bg) html = `<span style="background-color:${bg}; border-radius: 2px; padding: 0 2px;">${html}</span>`;
+                  }
+                });
+              }
+              return html;
+            }
+            return '';
+          }).join('');
+        }
+
+        function renderBlocks(blocks) {
+          if (!blocks || !Array.isArray(blocks)) return '';
+          return blocks.map(block => {
+            const type = block.type;
+            if (type === 'paragraph') {
+              return `<p>${renderInlines(block.content)}</p>`;
+            }
+            if (type === 'heading') {
+              const level = Math.min(Math.max(block.attrs?.level || 1, 1), 6);
+              return `<h${level}>${renderInlines(block.content)}</h${level}>`;
+            }
+            if (type === 'bulletList') {
+              const items = (block.content || []).map(li => `<li>${renderBlocks(li.content)}</li>`).join('');
+              return `<ul>${items}</ul>`;
+            }
+            if (type === 'orderedList') {
+              const start = block.attrs?.order ? ` start="${block.attrs.order}"` : '';
+              const items = (block.content || []).map(li => `<li>${renderBlocks(li.content)}</li>`).join('');
+              return `<ol${start}>${items}</ol>`;
+            }
+            if (type === 'codeBlock') {
+              const text = (block.content || []).map(c => escapeHtml(c.text || '')).join('');
+              const lang = block.attrs?.language ? ` (언어: ${escapeHtml(block.attrs.language)})` : '';
+              return `<pre class="adf-codeblock"><code>${text}</code></pre>`;
+            }
+            if (type === 'blockquote') {
+              return `<blockquote>${renderBlocks(block.content)}</blockquote>`;
+            }
+            if (type === 'rule') {
+              return `<hr class="adf-rule" />`;
+            }
+            if (type === 'table') {
+              const rowsHtml = (block.content || []).map(row => {
+                const cellsHtml = (row.content || []).map(cell => {
+                  const tag = cell.type === 'tableHeader' ? 'th' : 'td';
+                  let attrs = '';
+                  if (cell.attrs?.colspan > 1) attrs += ` colspan="${cell.attrs.colspan}"`;
+                  if (cell.attrs?.rowspan > 1) attrs += ` rowspan="${cell.attrs.rowspan}"`;
+                  if (cell.attrs?.background) attrs += ` style="background-color:${escapeHtml(cell.attrs.background)};"`;
+                  return `<${tag}${attrs}>${renderBlocks(cell.content)}</${tag}>`;
+                }).join('');
+                return `<tr>${cellsHtml}</tr>`;
+              }).join('');
+              return `<table class="adf-table"><tbody>${rowsHtml}</tbody></table>`;
+            }
+            return '';
+          }).join('');
+        }
+
+        return renderBlocks(adfDoc.content);
+      }
+
+      // =========================================================================
+      // 4. UI 및 이벤트 바인딩
+      // =========================================================================
+      const htmlInput = document.getElementById('html-input');
+      const htmlStats = document.getElementById('html-stats');
+      const htmlBadge = document.getElementById('html-badge');
+      const adfRenderContainer = document.getElementById('adf-render-container');
+      const adfMdOutput = document.getElementById('adf-md-output');
+      const adfJsonOutput = document.getElementById('adf-json-output');
+      const adfStatusLabel = document.getElementById('adf-status-label');
+      const adfCalcTime = document.getElementById('adf-calc-time');
+
+      // 통계 노드
+      const statTotalBlocks = document.getElementById('stat-total-blocks');
+      const statParagraphs = document.getElementById('stat-paragraphs');
+      const statTables = document.getElementById('stat-tables');
+      const statHeadings = document.getElementById('stat-headings');
+      const statLists = document.getElementById('stat-lists');
+      const statCodeblocks = document.getElementById('stat-codeblocks');
+
+      // 토스트
+      const toast = document.getElementById('toast');
+      const toastMessage = document.getElementById('toast-message');
+      let toastTimer = null;
+
+      function showToast(msg, isSuccess = true) {
+        if (toastTimer) clearTimeout(toastTimer);
+        toastMessage.textContent = msg;
+        toast.className = isSuccess ? 'success show' : 'show';
+        toastTimer = setTimeout(() => {
+          toast.className = '';
+        }, 2200);
+      }
+
+      let currentAdf = null;
+      let currentMd = '';
+
+      // 입력 길이에 맞춰 높이를 늘려 세로 스크롤은 페이지 전체에서 처리한다.
+      function fitHtmlInputHeight() {
+        htmlInput.style.height = 'auto';
+        htmlInput.style.height = htmlInput.scrollHeight + 'px';
+      }
+
+      window.addEventListener('resize', fitHtmlInputHeight);
+
+      // 변환 수행 함수
+      function updateConversion() {
+        fitHtmlInputHeight();
+        const text = htmlInput.value;
+        const lineCount = text ? text.split('\n').length : 0;
+        const charCount = text ? text.length : 0;
+        htmlStats.textContent = `${charCount.toLocaleString()} 글자 | ${lineCount.toLocaleString()} 줄`;
+
+        if (!text.trim()) {
+          htmlBadge.textContent = '비어 있음';
+          htmlBadge.className = 'badge';
+          currentAdf = { version: 1, type: 'doc', content: [{ type: 'paragraph', content: [] }] };
+          currentMd = '';
+          if (adfMdOutput) adfMdOutput.textContent = '좌측에 HTML을 입력하면 여기에 변환된 Markdown이 표시됩니다.';
+          if (adfJsonOutput) adfJsonOutput.textContent = JSON.stringify(currentAdf, null, 2);
+          if (adfRenderContainer) adfRenderContainer.innerHTML = '<p style="color: #6b778c; text-align: center; margin-top: 60px;">좌측에 HTML 텍스트를 입력하면 Jira Cloud 형식의 실시간 미리보기가 표시됩니다.</p>';
+          if (adfStatusLabel) adfStatusLabel.textContent = '대기 중';
+          if (adfCalcTime) adfCalcTime.textContent = '소요 시간: 0ms';
+          resetStats();
+          return;
+        }
+
+        htmlBadge.textContent = '변환 완료';
+        htmlBadge.className = 'badge badge-green';
+
+        const t0 = performance.now();
+        currentAdf = htmlToAdf(text);
+        currentMd = document.getElementById('output-format').value === 'wiki' ? adfToJiraWiki(currentAdf) : adfToMarkdown(currentAdf);
+        const t1 = performance.now();
+        const duration = (t1 - t0).toFixed(1);
+
+        // Markdown 텍스트 업데이트
+        if (adfMdOutput) adfMdOutput.textContent = currentMd;
+
+        // ADF JSON 업데이트
+        if (adfJsonOutput) adfJsonOutput.textContent = JSON.stringify(currentAdf, null, 2);
+
+        // 시각적 렌더링 업데이트
+        if (adfRenderContainer) adfRenderContainer.innerHTML = adfToVisualHtml(currentAdf);
+
+        // 상태 및 통계 업데이트
+        const blockCount = currentAdf.content ? currentAdf.content.length : 0;
+        const mdChars = currentMd.length;
+        if (adfStatusLabel) adfStatusLabel.textContent = `변환 성공 (${document.getElementById('output-format').value === 'wiki' ? 'Jira Wiki' : 'Markdown'} ${mdChars.toLocaleString()}자, ADF ${blockCount}개 블록)`;
+        if (adfCalcTime) adfCalcTime.textContent = `소요 시간: ${duration}ms`;
+
+        updateStats(currentAdf);
+      }
+
+      function resetStats() {
+        if (statTotalBlocks) statTotalBlocks.textContent = '0';
+        if (statParagraphs) statParagraphs.textContent = '0';
+        if (statTables) statTables.textContent = '0';
+        if (statHeadings) statHeadings.textContent = '0';
+        if (statLists) statLists.textContent = '0';
+        if (statCodeblocks) statCodeblocks.textContent = '0';
+      }
+
+      function updateStats(adf) {
+        if (!adf || !adf.content) {
+          resetStats();
+          return;
+        }
+        let p = 0, t = 0, h = 0, l = 0, c = 0;
+        function countNodes(blocks) {
+          blocks.forEach(b => {
+            if (b.type === 'paragraph') p++;
+            else if (b.type === 'table') t++;
+            else if (b.type === 'heading') h++;
+            else if (b.type === 'bulletList' || b.type === 'orderedList') l++;
+            else if (b.type === 'codeBlock') c++;
+            if (b.content && Array.isArray(b.content)) {
+              countNodes(b.content);
+            }
+          });
+        }
+        countNodes(adf.content);
+        if (statTotalBlocks) statTotalBlocks.textContent = adf.content.length.toLocaleString();
+        if (statParagraphs) statParagraphs.textContent = p.toLocaleString();
+        if (statTables) statTables.textContent = t.toLocaleString();
+        if (statHeadings) statHeadings.textContent = h.toLocaleString();
+        if (statLists) statLists.textContent = l.toLocaleString();
+        if (statCodeblocks) statCodeblocks.textContent = c.toLocaleString();
+      }
+
+      mappingStatus = document.getElementById('mapping-status');
+      ['migration-jira-source', 'migration-confluence-source', 'migration-cloud'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateConversion);
+      });
+      document.getElementById('mapping-reload').addEventListener('click', () => loadPageMappings());
+      document.getElementById('mapping-file').addEventListener('change', event => {
+        if (event.target.files[0]) loadPageMappings(event.target.files[0]);
+      });
+      loadPageMappings();
+
+      // 보고서의 원본 XML에서 HTML을 꺼내 단건 변환과 동일한 엔진을 사용한다.
+      document.getElementById('convert-default-report').addEventListener('click', async () => {
+        const file = document.getElementById('default-report-file').files[0];
+        const status = document.getElementById('default-report-status');
+        if (!file) { status.textContent = '먼저 default_values.html을 선택하세요.'; return; }
+        const button = document.getElementById('convert-default-report');
+        button.disabled = true;
+        status.textContent = '보고서 읽는 중…';
+        try {
+          const report = await file.text();
+          const start = report.indexOf('<tbody id="groupedTableBody">');
+          const end = report.indexOf('</tbody>', start);
+          if (start < 0 || end < 0) throw new Error('필드별 보고서 표를 찾지 못했습니다.');
+          const html = '<table>' + report.slice(start, end + 8) + '</table>';
+          const reportDoc = new DOMParser().parseFromString(html, 'text/html');
+          const rows = [...reportDoc.querySelectorAll('#groupedTableBody > tr[data-field]')];
+          if (!rows.length) throw new Error('보고서에 변환할 필드가 없습니다.');
+          const format = document.getElementById('output-format').value;
+          const results = [], errors = [];
+          for (const [index, row] of rows.entries()) {
+            const field = row.getAttribute('data-field');
+            const contexts = [...row.querySelectorAll('.context-box')];
+            if (!contexts.length) errors.push({field, error: '기본값 컨텍스트 없음'});
+            for (const [contextIndex, context] of contexts.entries()) {
+              try {
+                const pre = context.querySelector('pre');
+                if (!pre) throw new Error('기본값 XML 없음');
+                let replaced = 0;
+                const xmlText = pre.textContent.replace(/&#(x[0-9a-f]+|[0-9]+);/gi, (match, number) => {
+                  const cp = number[0].toLowerCase() === 'x' ? parseInt(number.slice(1), 16) : parseInt(number, 10);
+                  if (cp === 9 || cp === 10 || cp === 13 || (cp >= 32 && cp <= 0xd7ff) || (cp >= 0xe000 && cp <= 0xfffd) || (cp >= 0x10000 && cp <= 0x10ffff)) return match;
+                  replaced++; return '\ufffd';
+                });
+                const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
+                if (xml.querySelector('parsererror') || xml.documentElement?.localName !== 'string' || xml.documentElement.children.length) throw new Error('문자열 XML을 읽을 수 없음');
+                const source = xml.documentElement.textContent;
+                if (!source.trim()) continue;
+                const adf = htmlToAdf(source);
+                const value = format === 'wiki' ? adfToJiraWiki(adf) : adfToMarkdown(adf);
+                if (!value.trim()) throw new Error('변환 결과가 비어 있음');
+                results.push({field_id: field, field_name: row.querySelector('.field-title')?.textContent.trim() || '',
+                  context: context.querySelector('strong')?.textContent.trim() || '', context_index: contextIndex + 1,
+                  projects: [...context.querySelectorAll('.field-sub')].map(el => el.textContent.trim()).find(text => text.startsWith('적용 대상:')) || '',
+                  value, invalid_xml_references_replaced: replaced});
+              } catch (error) { errors.push({field, context_index: contextIndex + 1, error: error.message}); }
+            }
+            if (index % 5 === 0) {
+              status.textContent = `변환 중: ${index + 1}/${rows.length} 필드`;
+              await new Promise(resolve => setTimeout(resolve, 0));
+            }
+          }
+          const output = {format: format === 'wiki' ? 'jira-wiki' : 'adf-markdown', source_file: file.name, fields: rows.length, results, errors};
+          const blob = new Blob([JSON.stringify(output, null, 2)], {type: 'application/json;charset=utf-8'});
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a'); link.href = url; link.download = `default_values_${format}.json`;
+          document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+          status.textContent = `완료: ${rows.length}개 필드, ${results.length}개 값, 오류 ${errors.length}건. JSON에서 오류를 확인하세요.`;
+        } catch (error) { status.textContent = '일괄 변환 실패: ' + error.message; }
+        finally { button.disabled = false; }
+      });
+
+      // 입력 이벤트 리스너
+      htmlInput.addEventListener('input', updateConversion);
+      document.getElementById('output-format').addEventListener('change', updateConversion);
+
+      // 클립보드 복사 함수 (안전한 폴백 포함)
+      async function copyText(text, successMsg) {
+        if (!text) {
+          showToast('복사할 내용이 없습니다.', false);
+          return;
+        }
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.focus();
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          showToast(successMsg || '클립보드에 복사되었습니다!', true);
+        } catch (err) {
+          showToast('복사 실패: ' + err.message, false);
+        }
+      }
+
+      // 1. Markdown 복사 핸들러 (헤더 및 패널 상단)
+      const copyMdHandler = () => {
+        copyText(currentMd || '', '✅ 선택한 형식의 변환 결과가 복사되었습니다!');
+      };
+
+      const btnCopyMd = document.getElementById('btn-copy-md');
+      if (btnCopyMd) btnCopyMd.addEventListener('click', copyMdHandler);
+
+      const btnCopyPreview = document.getElementById('btn-copy-preview');
+      if (btnCopyPreview) {
+        btnCopyPreview.addEventListener('click', () => {
+          const jsonTab = document.getElementById('tab-json');
+          if (jsonTab && jsonTab.classList.contains('active')) {
+            const jsonStr = JSON.stringify(currentAdf || { version: 1, type: 'doc', content: [] }, null, 2);
+            copyText(jsonStr, 'ADF JSON이 클립보드에 복사되었습니다!');
+          } else {
+            copyMdHandler();
+          }
+        });
+      }
+
+      // 2. Markdown 다운로드
+      const btnDownloadMd = document.getElementById('btn-download-md');
+      if (btnDownloadMd) {
+        btnDownloadMd.addEventListener('click', () => {
+          const blob = new Blob([currentMd || ''], { type: 'text/markdown;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `jira_content_${Date.now()}.${document.getElementById('output-format').value === 'wiki' ? 'txt' : 'md'}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('변환 결과 파일이 다운로드되었습니다!');
+        });
+      }
+
+      // 3. ADF JSON 복사 버튼들 이벤트
+      const btnCopyAdf = document.getElementById('btn-copy-adf');
+      if (btnCopyAdf) {
+        btnCopyAdf.addEventListener('click', () => {
+          const jsonStr = JSON.stringify(currentAdf || { version: 1, type: 'doc', content: [] }, null, 2);
+          copyText(jsonStr, 'ADF JSON (들여쓰기)이 클립보드에 복사되었습니다!');
+        });
+      }
+
+      const btnCopyMin = document.getElementById('btn-copy-min');
+      if (btnCopyMin) {
+        btnCopyMin.addEventListener('click', () => {
+          const jsonStr = JSON.stringify(currentAdf || { version: 1, type: 'doc', content: [] });
+          copyText(jsonStr, '단일행 압축(Minified) ADF JSON이 복사되었습니다!');
+        });
+      }
+
+      // 4. JSON 파일 다운로드
+      const btnDownloadJson = document.getElementById('btn-download-json');
+      if (btnDownloadJson) {
+        btnDownloadJson.addEventListener('click', () => {
+          const jsonStr = JSON.stringify(currentAdf || { version: 1, type: 'doc', content: [] }, null, 2);
+          const blob = new Blob([jsonStr], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `jira_adf_${Date.now()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('ADF JSON 파일이 다운로드되었습니다!');
+        });
+      }
+
+      // 5. 초기화 버튼
+      document.getElementById('btn-clear').addEventListener('click', () => {
+        htmlInput.value = '';
+        updateConversion();
+        htmlInput.focus();
+        showToast('입력창이 초기화되었습니다.');
+      });
+
+      // 6. 탭 전환 로직
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const tabContents = document.querySelectorAll('.tab-content');
+
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          tabBtns.forEach(b => b.classList.remove('active'));
+          tabContents.forEach(c => c.classList.remove('active'));
+          btn.classList.add('active');
+          const targetId = btn.getAttribute('data-target');
+          const targetEl = document.getElementById(targetId);
+          if (targetEl) targetEl.classList.add('active');
+        });
+      });
+
+      // =========================================================================
+      // 4. 샘플 템플릿 데이터
+      // =========================================================================
+      const SAMPLE_TABLE = `<h2><b>사양 및 인터페이스 변경 내역</b></h2>
+<p><span style="color:#0052cc">※ 아래 표에서 변경된 인터페이스 필드 및 규격을 확인하세요.</span></p>
+
+<table border="1" cellpadding="6" cellspacing="0" style="background-color:#ffffff; border-collapse:collapse; border:1px solid #dfe1e6; width:100%;">
+  <thead>
+    <tr style="background-color:#f4f5f7;">
+      <th style="width: 20%; background-color:#f4f5f7;">모듈명</th>
+      <th style="width: 25%; background-color:#f4f5f7;">파라미터</th>
+      <th style="width: 15%; background-color:#f4f5f7;">타입</th>
+      <th style="background-color:#f4f5f7;">설명 및 비고</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td rowspan="2" style="background-color:#fafbfc;"><b>CAN Driver</b></td>
+      <td><code>BaudRate</code></td>
+      <td>uint32</td>
+      <td>통신 속도 설정 (기본값: <b>500,000</b>)</td>
+    </tr>
+    <tr>
+      <td><code>FilterMask</code></td>
+      <td>hex</td>
+      <td><span style="color:#e74c3c;">수정:</span> 마스크 값 확장 <code>0x7FF</code></td>
+    </tr>
+    <tr>
+      <td style="background-color:#fafbfc;"><b>Gateway</b></td>
+      <td><code>RoutingTable</code></td>
+      <td>array</td>
+      <td>신규 라우팅 경로 <a href="https://example.com/routing">상세 문서 보기</a></td>
+    </tr>
+  </tbody>
+</table>
+
+<p><b>주의사항:</b></p>
+<ul>
+  <li>사양 변경 전 <i>Sandbox</i> 환경에서 사전 검증을 완료해야 합니다.</li>
+  <li>적용 완료 후 <del>구버전 프로토콜</del>은 비활성화됩니다.</li>
+</ul>`;
+
+      const SAMPLE_ESTRACK = `<h2><b>1) 연동사양 추가/변경 간략 설명</b></h2>
+<p><span style="color:#e74c3c">※ 연동사양과 신호 관점에서 추가/변경사항을 간략히 기술해 주세요.</span></p>
+<ul>
+  <li><p>예) SVM 뷰 모드에 XX모드가 추가되어 신호의 속성을 추가함<br/>(0xX 값 추가: XX모드)</p></li>
+</ul>
+
+<h2><b>2) CAN 신호 정보 (기반 DB 반영 정보)</b></h2>
+<p><span style="color:#e74c3c">※ 사양 추가 건이고 신호가 많은 경우 기반 DB 템플릿에 작성하여 파일첨부하시는 것을 권장합니다.</span></p>
+
+<h3><b>2-1) 3세대 신호 정보</b></h3>
+<table border="1" cellpadding="4" cellspacing="0" style="background-color:#ffffff; border-collapse:collapse; border:1px solid #cccccc; width:100%;">
+  <tbody>
+    <tr>
+      <td rowspan="2" style="background-color:#eeeeee; width:50px; text-align:center;"><b>Index</b></td>
+      <td rowspan="2" style="background-color:#eeeeee; width:70px; text-align:center;"><b>분류</b></td>
+      <td rowspan="2" style="background-color:#eeeeee; width:120px; text-align:center;"><b>신호 용도</b></td>
+      <td colspan="4" style="background-color:#eeeeee; text-align:center;"><b>3세대 DB 매핑</b></td>
+    </tr>
+    <tr>
+      <td style="background-color:#eeeeee; text-align:center;"><b>Sender</b></td>
+      <td style="background-color:#eeeeee; text-align:center;"><b>Receiver</b></td>
+      <td style="background-color:#eeeeee; text-align:center;"><b>Msg</b></td>
+      <td style="background-color:#eeeeee; text-align:center;"><b>Signal</b></td>
+    </tr>
+    <tr>
+      <td style="text-align:center;">1</td>
+      <td style="text-align:center;"><span style="color:#00875a">추가</span></td>
+      <td>SVM 카메라 뷰 상태</td>
+      <td>HU</td>
+      <td>CCU</td>
+      <td>HU_SVM_01</td>
+      <td>SVM_ViewMode</td>
+    </tr>
+    <tr>
+      <td style="text-align:center;">2</td>
+      <td style="text-align:center;"><span style="color:#ff5630">수정</span></td>
+      <td>조향각 센서 데이터</td>
+      <td>MDPS</td>
+      <td>HU</td>
+      <td>MDPS_01</td>
+      <td>SAS_Angle</td>
+    </tr>
+  </tbody>
+</table>`;
+
+      const SAMPLE_CODE = `<h2>시스템 통합 가이드 & 명령어</h2>
+<blockquote>본 가이드는 Jira Cloud 마이그레이션 파이프라인 연동용 가이드입니다.</blockquote>
+
+<p>아래 명령어를 사용하여 <b>배치 모드</b>로 실행할 수 있습니다:</p>
+
+<pre data-language="bash"><code># 초저부하 모드로 단건 파이프라인 실행
+python3 pipeline_single_issue.py ESTRACK-14285 \\
+  --env SANDBOX \\
+  --dry-run \\
+  --html-only</code></pre>
+
+<p><b>주요 검증 항목:</b></p>
+<ol>
+  <li>ADF 스펙 준수 여부 (<code>doc (v1)</code>)</li>
+  <li>표(Table) 헤더 및 셀 병합(<code>colspan</code>, <code>rowspan</code>) 정상 변환</li>
+  <li>인라인 서식: <b>굵게</b>, <i>기울임</i>, <u>밑줄</u>, <s>취소선</s>, <span style="color:#0052cc">텍스트 색상</span></li>
+</ol>
+<hr />
+<p>문의사항이 있는 경우 관리자에게 문의하세요.</p>`;
+
+      document.getElementById('sample-table').addEventListener('click', () => {
+        htmlInput.value = SAMPLE_TABLE;
+        updateConversion();
+      });
+
+      document.getElementById('sample-estrack').addEventListener('click', () => {
+        htmlInput.value = SAMPLE_ESTRACK;
+        updateConversion();
+      });
+
+      document.getElementById('sample-code').addEventListener('click', () => {
+        htmlInput.value = SAMPLE_CODE;
+        updateConversion();
+      });
+
+      // =========================================================================
+      // 5. 드래그 앤 드롭 파일 로딩
+      // =========================================================================
+      const dropZone = document.getElementById('html-drop-zone');
+
+      ['dragenter', 'dragover'].forEach(name => {
+        dropZone.addEventListener(name, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('dragover');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(name => {
+        dropZone.addEventListener(name, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('dragover');
+        });
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0) {
+          const file = files[0];
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            htmlInput.value = event.target.result;
+            updateConversion();
+            showToast(`'${file.name}' 파일을 불러왔습니다!`);
+          };
+          reader.readAsText(file);
+        }
+      });
+
+      // 페이지 로드 시 기본 샘플 실행
+      htmlInput.value = SAMPLE_TABLE;
+      updateConversion();
+
+    })();
+  </script>
+</body>
+</html>

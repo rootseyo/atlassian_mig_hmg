@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>JEditor 마이그레이션 실행 가이드</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --surface: #0b1120;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --blue: #38bdf8;
+            --green: #34d399;
+            --amber: #fbbf24;
+            --purple: #c084fc;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            padding: 32px 16px 64px;
+        }
+        .container {
+            max-width: 920px;
+            margin: 0 auto;
+        }
+        header {
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 20px;
+            margin-bottom: 28px;
+        }
+        h1 { font-size: 1.8rem; font-weight: 800; color: #fff; }
+        header p { color: var(--muted); margin-top: 6px; font-size: 0.95rem; }
+        h2 {
+            font-size: 1.25rem;
+            margin: 32px 0 14px;
+            padding-left: 12px;
+            border-left: 4px solid var(--blue);
+            color: #fff;
+        }
+        h2.opt { border-left-color: var(--amber); }
+        .flow-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px 18px;
+            margin-bottom: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        .flow-item {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            border-radius: 8px;
+            color: var(--blue);
+        }
+        .flow-arrow { color: var(--muted); }
+        .step-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+        }
+        .step-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .step-title { font-size: 1.05rem; font-weight: 700; color: #fff; }
+        .badge {
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 3px 9px;
+            border-radius: 6px;
+            background: rgba(56, 189, 248, 0.15);
+            color: var(--blue);
+        }
+        .badge.green { background: rgba(52, 211, 153, 0.15); color: var(--green); }
+        .badge.amber { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+        .badge.purple { background: rgba(192, 132, 252, 0.15); color: var(--purple); }
+        .desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 10px; }
+        ul.desc { padding-left: 20px; }
+        ul.desc li + li { margin-top: 4px; }
+        header ul.desc { margin-top: 10px; margin-bottom: 0; }
+        pre {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px 14px;
+            overflow-x: auto;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.88rem;
+            color: #e2e8f0;
+            line-height: 1.55;
+        }
+        code {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            background: var(--surface);
+            color: var(--blue);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.86em;
+        }
+        pre code { background: none; color: inherit; padding: 0; }
+        .command-row { display: flex; align-items: stretch; gap: 8px; margin: 8px 0; }
+        .command-row pre { flex: 1; min-width: 0; white-space: pre; margin: 0; }
+        .copy-command {
+            flex-shrink: 0;
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface);
+            color: var(--blue);
+            font: inherit;
+            font-size: 0.82rem;
+            cursor: pointer;
+        }
+        .copy-command:hover { border-color: var(--blue); }
+        .copy-command:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+        .command-label { color: var(--muted); font-size: 0.85rem; margin-top: 10px; }
+        .io {
+            display: flex;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            overflow: hidden;
+            font-size: 0.88rem;
+        }
+        th, td {
+            padding: 10px 14px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+        }
+        th { background: var(--surface); color: var(--muted); font-weight: 600; }
+        tr:last-child td { border-bottom: none; }
+    </style>
+</head>
+<body>
+<main class="container">
+    <header>
+        <h1>🚀 JEditor 마이그레이션 실행 순서 가이드</h1>
+        <ul class="desc">
+            <li>실행 위치: 테스트·운영 환경의 <code>jeditor</code> 폴더</li>
+            <li>실행 도구: Windows PowerShell / 명령 프롬프트, Python 3</li>
+            <li>복사 버튼으로 명령어 개별 실행 · 필요 시 <code>python</code>을 <code>py</code>로 변경</li>
+        </ul>
+    </header>
+
+    <!-- 1. 메인 워크플로우 -->
+    <section>
+        <h2>1. 메인 작업: 이슈 전체 필드 마이그레이션 (HTML ➔ ADF)</h2>
+        <div class="flow-bar">
+            <span class="flow-item">Step 1. 프로젝트 목록 반영</span>
+            <span class="flow-arrow">➔</span>
+            <span class="flow-item">Step 2. DB 데이터 추출</span>
+            <span class="flow-arrow">➔</span>
+            <span class="flow-item">Step 3. 현황 분석(선택)</span>
+            <span class="flow-arrow">➔</span>
+            <span class="flow-item">Step 4. Cloud ADF 변환</span>
+        </div>
+
+        <div class="step-card">
+            <div class="step-header">
+                <span class="step-title">Step 1. 대상 프로젝트 키 SQL 반영</span>
+                <span class="badge">필수</span>
+            </div>
+            <ul class="desc">
+                <li>대상: <code>../projects.txt</code>의 프로젝트 키</li>
+                <li>처리: <code>jeditor_mysql_queries.sql</code>의 조회 범위 갱신</li>
+            </ul>
+            <pre><code>python step1_update_sql_projects.py</code></pre>
+            <div class="io">
+                <span>📥 입력: <code>../projects.txt</code></span>
+                <span>📄 갱신: <code>jeditor_mysql_queries.sql</code></span>
+            </div>
+        </div>
+
+        <div class="step-card">
+            <div class="step-header">
+                <span class="step-title">Step 2. Jira DC DB에서 HTML 데이터 추출</span>
+                <span class="badge">필수</span>
+            </div>
+            <ul class="desc">
+                <li>범위: 이슈 본문·환경·커스텀 필드의 HTML/JEditor 데이터</li>
+                <li>기본 출력: <code>data.jsonl</code> · 댓글 제외</li>
+            </ul>
+            <p class="command-label">대화형 실행 · Enter 입력 시 기본값 <code>data.jsonl</code> 선택</p>
+            <pre><code>python step2_query_runner.py</code></pre>
+            <p class="command-label">프롬프트 생략 · 단일 파일 추출</p>
+            <pre><code>python step2_query_runner.py --no-prompt --single-file</code></pre>
+            <div class="io">
+                <span>📥 쿼리: <code>jeditor_mysql_queries.sql</code></span>
+                <span>📄 출력: <code>data.jsonl</code> (또는 <code>data.html</code> / <code>data_projects/</code>)</span>
+            </div>
+        </div>
+
+        <div class="step-card">
+            <div class="step-header">
+                <span class="step-title">Step 3. 추출 데이터 통계 대시보드 확인</span>
+                <span class="badge purple">선택</span>
+            </div>
+            <ul class="desc">
+                <li>프로젝트별·필드별 추출 건수 집계</li>
+                <li><code>data_dashboard.html</code>에서 통계 확인</li>
+            </ul>
+            <pre><code>python step3_analyze_data_html.py</code></pre>
+            <div class="io">
+                <span>📥 입력: <code>data.jsonl</code> (또는 <code>data.html</code> 자동 감지)</span>
+                <span>📊 출력: <code>data_dashboard.html</code></span>
+            </div>
+        </div>
+
+        <div class="step-card">
+            <div class="step-header">
+                <span class="step-title">Step 4. HTML ➔ ADF 변환 및 Jira Cloud 반영</span>
+                <span class="badge green">필수 (핵심)</span>
+            </div>
+            <ul class="desc">
+                <li>이슈 HTML → ADF 변환</li>
+                <li>첨부파일·이미지 포함 Jira Cloud 반영</li>
+            </ul>
+            <p class="command-label">대화형 실행 · 환경·실행 모드 선택</p>
+            <pre><code>python step4_convert_adf.py</code></pre>
+            <p class="command-label">이슈 1건 미리보기 · <code>PROJ-123</code>을 실제 키로 변경</p>
+            <pre><code>python step4_convert_adf.py --dry-run PROJ-123</code></pre>
+            <p class="command-label">특정 이슈 1건 실제 반영</p>
+            <pre><code>python step4_convert_adf.py PROJ-123</code></pre>
+            <div class="io">
+                <span>📥 입력: <code>data.jsonl</code> (또는 <code>data.html</code>) + <code>id-mappings-jira-classic-customField.html</code></span>
+                <span>📑 리포트: <code>convert_adf_reports/index.html</code></span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 부가 기능 A: 기본값(Default Value) 점검 -->
+    <section>
+        <h2 class="opt">2. 부가 작업 A: 커스텀 필드 기본값·화면 배치 점검</h2>
+        <div class="step-card">
+            <div class="step-header">
+                <span class="step-title">커스텀 필드 기본값·Renderer 조회 (Step 5 실행 전 필수)</span>
+                <span class="badge amber">관리자 설정 변경용</span>
+            </div>
+            <ul class="desc">
+                <li>대상: 최신 <code>../projects.txt</code> · 기본값·컨텍스트·이슈 유형·Renderer·DC Create 화면 조회</li>
+                <li>기본 보고서: 내용이 있는 HTML/JEditor 기본값 중 Create 화면 배치 확인 항목</li>
+                <li>출력: HTML 보고서·JSON 스냅샷·대시보드 동시 생성</li>
+                <li>설정 변경 후 DB 신규 조회 선택 · 기존 기본값 범위의 템플릿 이관 제외</li>
+                <li>부하 제어: 20개 프로젝트 단위 · 배치 간 0.5초 대기 · 쿼리당 120초 제한</li>
+                <li>진행 확인: 단계·배치·건수·소요 시간 출력 · SQL 실행 중 10초 간격 로그</li>
+            </ul>
+            <p class="command-label">기본값 조회·보고서 생성</p>
+            <pre><code>python run_default_values.py</code></pre>
+            <p class="command-label">부하 완화 옵션 · 배치 축소·대기 시간 확대</p>
+            <pre><code>python run_default_values.py --batch-size 5 --cooldown 2 --query-timeout 60</code></pre>
+            <div class="io">
+                <span>📥 쿼리: <code>jeditor_default_values_all.sql</code></span>
+                <span>📊 출력: <code>default_values.html</code>, <code>default_values.json</code>, <code>default_values_dashboard.html</code></span>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. 부가 기능 B: 프로젝트 템플릿 점검 -->
+    <section>
+        <h2 class="opt">3. 부가 작업 B: JEditor 템플릿 점검</h2>
+        <div class="step-card">
+            <div class="step-header">
+                <span class="step-title">Step 5. JEditor 전용 템플릿(AO_BF4748) 리포트 생성</span>
+                <span class="badge amber">템플릿 확인용</span>
+            </div>
+            <ul class="desc">
+                <li>대상: <code>../projects.txt</code> · <code>--project ATCU,BDD</code> 지정 시 해당 목록 우선</li>
+                <li>선행 작업: 최신 <code>run_default_values.py</code>의 DB 신규 조회 및 스냅샷 생성</li>
+                <li>설정 검증: Visibility·Autofill의 필드·이슈 유형 범위 비교</li>
+                <li>범위 처리: <code>All</code>/<code>ALL</code>의 전체 범위 인정 · 빈 값·누락의 전체 범위 추정 금지</li>
+                <li>Autofill 이슈 유형 <code>ALL</code> 사용 시 Visibility도 <code>ALL</code> 지정 필요</li>
+                <li>이관 후보: 자동 채우기 활성화·본문 존재·설정 PASS·기본값 없음·DC Create 배치·JEditor Renderer 확인</li>
+                <li>제외: 기본값 전체·일부 중복, 화면 미배치·미확인, Renderer 미확인, 범위 불일치·불명확</li>
+                <li>결과: PASS(설정 일치) / REVIEW(검토 필요) / MISMATCH(불일치) / UNKNOWN(확인 불가)</li>
+                <li>목록 누락·빈 목록 또는 화면 검증 정보 없는 구형 스냅샷 사용 시 실행 중단</li>
+            </ul>
+            <pre><code>python step5_check_jeditor_templates_sql.py --env ops</code></pre>
+            <p class="command-label">기존 보고서 표시만 재생성 · DB·REST 조회 및 대상 재검증 생략</p>
+            <pre><code>python step5_check_jeditor_templates_sql.py --from-report template_report.html --output template_report_updated.html</code></pre>
+            <div class="io">
+                <span>📥 쿼리: <code>jeditor_template_queries.sql</code></span>
+                <span>📊 출력: <code>template_report.html</code></span>
+            </div>
+        </div>
+        <ul class="desc">
+            <li>Cloud 템플릿 설정: 리포트의 대상 필드·이슈 유형·본문·적용 범위 기준 수동 작업</li>
+            <li>화면 검증 범위: DC 기준 · Cloud 화면 배치 별도 확인</li>
+        </ul>
+    </section>
+
+    <!-- 4. 핵심 파일 요약 표 -->
+    <section>
+        <h2>📂 핵심 파일 요약</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:36%">파일명</th>
+                    <th style="width:16%">구분</th>
+                    <th>역할</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code>jeditor_mysql_queries.sql</code></td>
+                    <td>메인 SQL</td>
+                    <td>이슈 본문 / 환경 / 커스텀필드 HTML 데이터 전체 추출 (댓글 제외)</td>
+                </tr>
+                <tr>
+                    <td><code>step1_update_sql_projects.py</code></td>
+                    <td>Step 1</td>
+                    <td><code>../projects.txt</code> 프로젝트 목록을 SQL에 반영</td>
+                </tr>
+                <tr>
+                    <td><code>step2_query_runner.py</code></td>
+                    <td>Step 2</td>
+                    <td>DB 쿼리 실행 및 <code>data.jsonl</code> (또는 <code>data.html</code>) 추출</td>
+                </tr>
+                <tr>
+                    <td><code>step3_analyze_data_html.py</code></td>
+                    <td>Step 3</td>
+                    <td><code>data.jsonl</code> / <code>data.html</code> 통계 분석 및 <code>data_dashboard.html</code> 생성</td>
+                </tr>
+                <tr>
+                    <td><code>step4_convert_adf.py</code></td>
+                    <td>Step 4</td>
+                    <td>HTML ➔ ADF 변환 및 Jira Cloud 마이그레이션 실행</td>
+                </tr>
+                <tr>
+                    <td><code>jeditor_default_values_all.sql</code></td>
+                    <td>부가 SQL</td>
+                    <td>기본값 전체 컨텍스트와 이슈 유형 조회</td>
+                </tr>
+                <tr>
+                    <td><code>run_default_values.py</code></td>
+                    <td>부가 실행</td>
+                    <td>기본값·화면·Renderer 조회 및 보고서·스냅샷·대시보드 생성</td>
+                </tr>
+                <tr>
+                    <td><code>make_default_values_dashboard.py</code></td>
+                    <td>부가 리포트</td>
+                    <td>기본값 통계 집계·대시보드 생성 (<code>run_default_values.py</code> 연동)</td>
+                </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+<script>
+    // Keep the copied text limited to one command, including when opened as a local file.
+    async function copyCommand(text) {
+        if (window.isSecureContext && navigator.clipboard) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return;
+            } catch (_) { /* Try the local-file fallback below. */ }
+        }
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.setAttribute('readonly', '');
+        textarea.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(textarea);
+        try {
+            textarea.select();
+            if (!document.execCommand('copy')) throw new Error('Copy failed');
+        } finally {
+            textarea.remove();
+        }
+    }
+
+    document.querySelectorAll('pre').forEach(pre => {
+        const code = pre.querySelector('code');
+        if (!code) return;
+        const row = document.createElement('div');
+        row.className = 'command-row';
+        pre.before(row);
+        row.appendChild(pre);
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'copy-command';
+        button.textContent = '복사';
+        button.setAttribute('aria-label', '명령어 복사: ' + code.textContent.trim());
+        button.setAttribute('aria-live', 'polite');
+        let resetTimer;
+        button.addEventListener('click', async () => {
+            clearTimeout(resetTimer);
+            try {
+                await copyCommand(code.textContent.trim());
+                button.textContent = '복사 완료';
+            } catch (_) {
+                button.textContent = '직접 선택해 복사';
+                const range = document.createRange();
+                range.selectNodeContents(code);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+            button.focus();
+            resetTimer = setTimeout(() => { button.textContent = '복사'; }, 2500);
+        });
+        row.appendChild(button);
+    });
+</script>
+</body>
+</html>

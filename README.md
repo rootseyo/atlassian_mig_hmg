@@ -1,0 +1,82 @@
+# Atlassian 마이그레이션 도구 모음 (HMG DC → Cloud)
+
+Jira / Confluence Data Center → Cloud 이관 작업에 쓰는 스크립트를 **앱 단위**로 모아 둔 저장소입니다.
+루트의 `main.py` 하나로 앱을 고르고, 앱 안에서 실행할 스크립트를 고릅니다.
+
+## 빠른 시작
+
+```bash
+git clone git@github.com:rootseyo/atlassian_mig_hmg.git
+cd atlassian_mig_hmg
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+cp env.example env        # 값 채우기 (또는 python main.py tools env_manager 로 웹 편집)
+python main.py            # 대화형으로 앱 선택 → 스크립트 선택
+```
+
+```bash
+python main.py --list                     # 앱 목록
+python main.py jeditor                    # jeditor 메뉴로 바로 이동
+python main.py transfer send_file a.py    # 앱의 항목을 바로 실행 (번호·파일명 모두 가능)
+python main.py --check                    # env 파일, 메뉴 구성 점검
+python main.py --new my_app               # 새 앱 만들기 (apps/_template 복사)
+```
+
+## 구조
+
+```
+main.py              실행기: apps/*/main.py 를 찾아 메뉴로 보여 줌
+env.py               공통 설정: env 파일 로드, 접속 정보, 공용 경로
+env.example          env 견본 (키 이름만, 값 없음)  ← 새 키가 생기면 여기에도 추가
+common/cli.py        앱 메뉴/스크립트 실행 도우미
+data/                여러 앱이 같이 쓰는 입력 (projects.txt, confluence_spaces.txt)
+apps/<앱>/main.py    앱 메뉴 (MENU 목록)
+apps/<앱>/...        앱 스크립트, README, requirements.txt
+apps/_template/      새 앱 견본
+archive/             지금은 실행하지 않는 예전 코드 (참고용)
+local/               개인 작업 파일 (git 제외)
+```
+
+| 앱 | 내용 |
+|----|------|
+| `wave` | Wave0/1/2 대상 목록 갱신, JCMA 리포트, ID 매핑 → `data/id-mappings.html` |
+| `project_analysis` | 프로젝트 사전 분석, 사용량·리드 이력·업데이트일, Status/Issue Type 비교 |
+| `jeditor` | JEditor 본문 → ADF 변환·이관 (Step 1~5) |
+| `biggantt` | BigGantt(BigPicture) Box 이관 |
+| `component_watcher` | Component Watcher 스캔·이관·검증 |
+| `exalate` | Exalate 설정 보안점검, Cloud 전환 문서 |
+| `rich_filter` | Rich Filter / Dashboard 추출 |
+| `share_permission` | 대시보드·필터 공유 권한 |
+| `user_group` | DC → Cloud 그룹 멤버 동기화 |
+| `announcer` | Announcer 공지 생성·수정·삭제 |
+| `jse` | JSE JQL 리포트 |
+| `confluence_pages` | 작업 공유용 Confluence 페이지 갱신 |
+| `transfer` | 로컬 ↔ 테스트 환경 파일/텍스트 전송 |
+| `tools` | env 웹 편집기, 보안 스캔 |
+
+## 설정 (env)
+
+* 접속 정보는 **루트의 `env` 파일 하나**에서 관리합니다. git에는 올라가지 않습니다.
+* 코드에서는 `env.py`를 통해 읽습니다. 토큰·비밀번호·개인 이메일을 코드에 직접 쓰지 마세요.
+
+```python
+import env
+env.get("JIRA_CLOUD_OPS_URL")                                  # 없으면 None
+env.require("JIRA_CLOUD_OPS_API_TOKEN", "Cloud 토큰", secret=True)  # 없으면 물어보고 env 에 저장
+env.jira_dc("OPS"), env.jira_cloud("SANDBOX")                   # 접속 정보 묶음
+env.read_list(env.PROJECTS_FILE)                                # data/projects.txt
+```
+
+* 앱 폴더의 스크립트를 직접 실행할 때도 `env.py`를 찾을 수 있도록 파일 맨 위에 아래 한 줄을 둡니다.
+
+```python
+sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "env.py").is_file())))
+```
+
+## 실행 환경
+
+이 저장소는 **코드 작성용**입니다. 실제 실행·검증은 테스트/운영 환경에서 합니다 (`AGENTS.md` 참고).
+로컬에서 고친 파일은 `python main.py transfer send_file <파일>` 로 보내고, 테스트 환경에서 `download.py` 로 받습니다.
+
+함께 작업하는 규칙은 [CONTRIBUTING.md](CONTRIBUTING.md)를 보세요.

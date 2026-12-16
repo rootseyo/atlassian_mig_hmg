@@ -1,0 +1,25 @@
+# 커밋 전에 비밀 정보 유출을 막습니다.
+#   pip install pre-commit && pre-commit install
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.21.2
+    hooks:
+      - id: gitleaks
+  - repo: local
+    hooks:
+      - id: no-atlassian-token
+        name: Atlassian API 토큰 하드코딩 금지
+        entry: "ATATT[A-Za-z0-9_=-]{20,}"
+        language: pygrep
+        exclude: ^\.pre-commit-config\.yaml$
+      - id: no-env-file
+        name: env 파일 커밋 금지
+        entry: env 파일은 커밋하지 않습니다 (env.example 만 커밋)
+        language: fail
+        files: (^|/)(\.?env|auth\.py)$
+      - id: app-menu-check
+        name: 앱 메뉴 점검 (python main.py --check)
+        entry: python main.py --check
+        language: system
+        pass_filenames: false
+        files: ^apps/

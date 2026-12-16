@@ -1,0 +1,206 @@
+{
+  "issue": "ATCU-2640",
+  "source_issue": "ATCU-2640",
+  "source_field": "customfield_28811",
+  "field": "customfield_18991",
+  "source_file": "D:\\WAVE_2\\jeditor\\data.jsonl",
+  "offset": 25805216,
+  "cloud_url": "https://hmg-mig-test-sandbox3.atlassian.net",
+  "issue_url": "https://hmg-mig-test-sandbox3.atlassian.net/browse/ATCU-2640",
+  "field_name": "상세 내용",
+  "source_field_name": "상세 내용",
+  "field_schema": {
+    "type": "string",
+    "custom": "com.atlassian.jira.plugin.system.customfieldtypes:textarea",
+    "customId": 18991
+  },
+  "content_source": "data.html",
+  "write_accepted": false,
+  "source_content": "<h3 dir=\"auto\">- 배경 : PTL 적용 차종인 GN7 PE 차종에서 PTG 연동 내기제어 기능 동작</h3>\r\n\r\n<h3 dir=\"auto\">- 목적 : PTG 연동 내기제어 기능의 진입조건 중 PTG 적용옵션에 대한 판단사양 개선 (PTL/PTG 적용옵션 구분)</h3>\r\n\r\n<h3 dir=\"auto\">- 내용 :</h3>\r\n\r\n<ol dir=\"auto\" start=\"1\">\r\n\t<li>\r\n\t<h3 dir=\"auto\">PTGM 제어기 송신 옵션신호 추가 : PTGM_TrnkTlgtOption @PTGM_FD_01_200ms<br>\r\n\t<span class=\"image-wrap\" style=\"\"><img src=\"https://jira.hmg-corp.io/plugins/servlet/jeditor_file_provider?imgId=ckupload2026031912578717216681791259&amp;fileName=pastedImage_3_19_2026__15_09_49_198.png\" alt=\"pastedImage_3_19_2026__15_09_49_198.png\" class=\"je-pasted-image\" width=\"916\" height=\"566\" style=\"border: 0px solid black;\"></span></h3>\r\n\t</li>\r\n\t<li>\r\n\t<h3 dir=\"auto\"><span style=\"color:#000000\"><small style=\"color:#707070;\"><span style=\"font-size:12pt\">&nbsp;옵션 신호 입력 기능의 5.2.1 PTG 적용 항목에 대해 판단조건 추가 필요</span></small></span><br>\r\n\t<span style=\"color:#707070; font-size:12pt; letter-spacing:-0.006em\">→ PTGM_TrnkTlgtOption=0x2 수신되는 경우, PTG 적용옵션으로 판단</span></h3>\r\n\t</li>\r\n</ol>\r\n\r\n<p dir=\"auto\">&nbsp;</p>\r\n",
+  "original_fields": {
+    "customfield_18991": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "- 배경 : PTL 적용 차종인 GN7 PE 차종에서 PTG 연동 내기제어 기능 동작"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "- 목적 : PTG 연동 내기제어 기능의 진입조건 중 PTG 적용옵션에 대한 판단사양 개선 (PTL/PTG 적용옵션 구분)"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "- 내용 :"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "fields": {
+    "customfield_18991": {
+      "type": "doc",
+      "version": 1,
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "- 배경 : PTL 적용 차종인 GN7 PE 차종에서 PTG 연동 내기제어 기능 동작"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "- 목적 : PTG 연동 내기제어 기능의 진입조건 중 PTG 적용옵션에 대한 판단사양 개선 (PTL/PTG 적용옵션 구분)"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "attrs": {
+            "level": 3
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "- 내용 :"
+            }
+          ]
+        },
+        {
+          "type": "orderedList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": []
+                },
+                {
+                  "type": "heading",
+                  "attrs": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "PTGM 제어기 송신 옵션신호 추가 : PTGM_TrnkTlgtOption @PTGM_FD_01_200ms"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "type": "hardBreak"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "content": []
+                },
+                {
+                  "type": "heading",
+                  "attrs": {
+                    "level": 3
+                  },
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": " 옵션 신호 입력 기능의 5.2.1 PTG 적용 항목에 대해 판단조건 추가 필요",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#707070"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "type": "hardBreak"
+                    },
+                    {
+                      "type": "text",
+                      "text": "→ PTGM_TrnkTlgtOption=0x2 수신되는 경우, PTG 적용옵션으로 판단",
+                      "marks": [
+                        {
+                          "type": "textColor",
+                          "attrs": {
+                            "color": "#707070"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "attrs": {
+            "order": 1
+          }
+        }
+      ]
+    }
+  },
+  "attachments": [],
+  "warnings": [],
+  "status": "FAILED",
+  "dry_run": false,
+  "changed": true,
+  "error": {
+    "type": "RuntimeError",
+    "message": "Jira PUT failed: HTTP 400 | {\"errorMessages\": [\"INVALID_INPUT\"]}",
+    "traceback": "Traceback (most recent call last):\n  File \"D:\\WAVE_2\\jeditor\\convert_adf.py\", line 1227, in process_export_row\n    status_code = client.write_fields(target_key, snapshot['fields'])\n  File \"D:\\WAVE_2\\jeditor\\convert_adf.py\", line 196, in write_fields\n    response = self.request('PUT', '/rest/api/3/issue/' + quote(issue_key, safe=''),\n                            params={'notifyUsers': 'false'}, json={'fields': fields})\n  File \"D:\\WAVE_2\\jeditor\\convert_adf.py\", line 179, in request\n    raise error\nRuntimeError: Jira PUT failed: HTTP 400 | {\"errorMessages\": [\"INVALID_INPUT\"]}\n",
+    "http_status": 400,
+    "jira_errors": {
+      "errorMessages": [
+        "INVALID_INPUT"
+      ]
+    }
+  }
+}

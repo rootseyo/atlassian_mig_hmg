@@ -1,0 +1,21 @@
+"""파일·텍스트 전송 (로컬 ↔ 테스트 환경, Confluence 첨부/댓글 경유)"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo 루트 (env, common)
+import env  # noqa: E402
+from common.cli import run_app  # noqa: E402
+
+# (메뉴 이름, 스크립트 경로[, 기본 인자 목록]) — 순서 = 화면에 보이는 순서
+# 파일 경로는 저장소 루트 기준으로 받습니다 (예: apps/jeditor/convert_adf.py)
+MENU = [
+    ("파일 보내기 (페이지에 첨부)  예) 추가 인자: apps/jeditor/convert_adf.py", "send_file.py"),
+    ("파일 받기 (첨부 다운로드)", "download.py"),
+    ("텍스트 보내기 (댓글)", "send_text.py"),
+    ("텍스트 받기 (댓글 출력 후 삭제)", "receive_text.py"),
+    ("댓글 조회·삭제", "cat_comments.py"),
+]
+
+if __name__ == "__main__":
+    run_app(__doc__, MENU, __file__, cwd=env.ROOT)
