@@ -8,6 +8,7 @@ from common.cli import run_app  # noqa: E402
 
 # (메뉴 이름, 스크립트 경로[, 기본 인자 목록]) — 순서 = 화면에 보이는 순서
 MENU = [
+    ("예전 env/.env/auth.py → 루트 env 하나로 합치기 (운영환경 이전용)", "migrate_env.py"),
     ("Enterprise B2B Web-based .env Manager", "env_manager.py"),
     ("Cross-platform Security & Privacy Scanner (macOS / Windows)", "security_scan.py"),
 ]
