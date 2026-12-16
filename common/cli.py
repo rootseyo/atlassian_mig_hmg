@@ -72,6 +72,56 @@ def choose(title: str, labels: Sequence[str], back_label: str = "뒤로") -> int
         print("  번호를 다시 입력해 주세요.")
 
 
+# ── 스크립트용 대화형 입력 도우미 ─────────────────────────────
+
+def is_interactive() -> bool:
+    """인자 없이 터미널에서 실행했을 때만 대화형 마법사를 띄웁니다."""
+    return len(sys.argv) == 1 and sys.stdin.isatty()
+
+
+def prompt_menu(title: str, options: Sequence[str], default: int = 0) -> int:
+    """번호 메뉴. 엔터는 default(0부터 셈). 고른 인덱스를 돌려줍니다."""
+    print(f"\n{title}")
+    for i, label in enumerate(options, 1):
+        mark = "  (기본)" if i - 1 == default else ""
+        print(f"  {i}) {label}{mark}")
+    while True:
+        raw = input(f"선택 [{default + 1}]> ").strip()
+        if not raw:
+            return default
+        if raw.isdigit() and 1 <= int(raw) <= len(options):
+            return int(raw) - 1
+        print("  번호를 다시 입력해 주세요.")
+
+
+def prompt_value(label: str, default: str | None = None, required: bool = False) -> str:
+    """값 입력. 엔터는 default. required=True면 빈 값을 받지 않습니다."""
+    suffix = f" [{default}]" if default else ""
+    while True:
+        raw = input(f"{label}{suffix}> ").strip().strip('"').strip("'")
+        value = raw or (default or "")
+        if value or not required:
+            return value
+        print("  값을 입력해 주세요.")
+
+
+def confirm(message: str, default: bool = True) -> bool:
+    hint = "Y/n" if default else "y/N"
+    raw = input(f"{message} [{hint}]> ").strip().lower()
+    return default if not raw else raw in {"y", "yes", "ㅛ"}
+
+
+def command_line(script: str, options: Sequence[tuple[str, str | None]]) -> str:
+    """대화형으로 고른 설정을 다음에 그대로 쓸 수 있는 한 줄 명령으로 만듭니다."""
+    parts = ["python", script]
+    for flag, value in options:
+        if value is None:
+            parts.append(flag)
+        elif value != "":
+            parts += [flag, shlex.quote(str(value))]
+    return " ".join(parts)
+
+
 def _normalize(item) -> tuple[str, str, list[str]]:
     if isinstance(item, dict):
         return item["label"], item["script"], list(item.get("args", []))

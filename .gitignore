@@ -107,3 +107,6 @@ test-results/
 .Trashes
 Thumbs.db
 ehthumbs.db
+
+# 검증 입력 파일 (JCMA 리포트, ID 매핑 - 고객 데이터)
+apps/verification/input/

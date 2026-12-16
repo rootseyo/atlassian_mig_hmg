@@ -74,6 +74,16 @@ env.read_list(env.PROJECTS_FILE)                                # data/projects.
 sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "env.py").is_file())))
 ```
 
+### 예전 작업 폴더에서 옮겨 올 때 (운영/테스트 환경)
+앱마다 흩어져 있던 `env`, `.env`, `auth.py`를 루트 `env` 하나로 합칩니다. 키는 버리거나 이름을 바꾸지 않고,
+기존 루트 `env`는 `env.<시각>.bak`로 백업합니다. 기본은 미리보기이고, 화면에는 비밀 값을 가려서 보여 줍니다.
+
+```bash
+python apps/tools/migrate_env.py                         # 대화형
+python apps/tools/migrate_env.py --source D:\WAVE_2       # 미리보기
+python apps/tools/migrate_env.py --source D:\WAVE_2 --apply
+```
+
 ## 실행 환경
 
 이 저장소는 **코드 작성용**입니다. 실제 실행·검증은 테스트/운영 환경에서 합니다 (`AGENTS.md` 참고).
