@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import platform
 import re
 import subprocess
 import sys
@@ -94,10 +95,12 @@ def repo_info(dirty_files: int) -> dict[str, str | int | bool]:
             "packed_at": datetime.now().isoformat(timespec="seconds")}
 
 
-def build_zip(files: Sequence[str], out: Path, info: dict) -> Path:
+def build_zip(files: Sequence[str], out: Path, info: dict, kind: str = "full",
+              deleted: Sequence[str] = ()) -> Path:
+    """kind=full: 저장소 전체(설치·업데이트), partial: 일부 파일(send/sync, deleted = 받는 쪽에서 지울 파일)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix(out.suffix + ".tmp")
-    manifest = {**info, "files": list(files)}
+    manifest = {**info, "kind": kind, "origin": platform.node(), "files": list(files), "deleted": list(deleted)}
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr("__main__.py", BOOTSTRAP)
         z.writestr(MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=1))

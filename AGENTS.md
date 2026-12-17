@@ -20,12 +20,12 @@
    python main.py transfer send_file apps/jeditor/convert_adf.py
    # 또는
    python apps/transfer/send_file.py apps/jeditor/convert_adf.py
-   # 저장소 전체를 한 번에 (env·output·local 제외, 토큰 검사 후 zip → 페이지 첨부)
-   python apps/transfer/pack_repo.py --send
+   # 권장: 저장소 경로 그대로 묶어 보내기 (받는 쪽은 python main.py sync 로 제자리에 적용)
+   python main.py send --changed            # 또는 파일·폴더 지정, --since <커밋>, --all
    ```
 3. **테스트 환경에서 수신 및 실행**:
    - 테스트 환경에서 전달된 파일을 다운로드/복사(`download.py` 등)한 후 실행 및 검증을 진행합니다.
-   - 저장소 zip: 처음엔 `python hmg_repo.zip --dest <폴더>`, 이후엔 `python apps/transfer/unpack_repo.py --download`.
+   - 받는 쪽: `python main.py sync` (처음 설치만 `python hmg_repo.zip --dest <폴더>`).
    - 테스트 결과 피드백에 따라 본 환경에서 코드를 추가 수정합니다.
 
 ---

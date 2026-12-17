@@ -8,6 +8,8 @@
   python main.py --list          앱 목록
   python main.py --new <앱이름>   apps/_template을 복사해 새 앱 만들기
   python main.py --check         env 파일과 앱 구성 점검
+  python main.py send <경로|--changed|--all>   저장소 경로 그대로 묶어 전송 페이지에 올리기
+  python main.py sync            전송 페이지의 묶음을 받아 제자리에 적용
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from common.cli import choose, run_script
 
 APPS_DIR = env.APPS_DIR
 TEMPLATE = APPS_DIR / "_template"
+SHORTCUTS = {"send": APPS_DIR / "transfer" / "send.py", "sync": APPS_DIR / "transfer" / "sync.py"}
 
 
 def app_title(main_py: Path) -> str:
@@ -100,6 +103,8 @@ def main() -> int:
     if args and args[0] == "--new":
         name = args[1] if len(args) > 1 else input("새 앱 이름 (예: user_group)> ").strip()
         return new_app(name)
+    if args and args[0] in SHORTCUTS:  # 전송 단축 명령: 지금 폴더 기준으로 경로를 받음
+        return run_script(SHORTCUTS[args[0]], args[1:], Path.cwd())
     if args:
         by_name = {n: p for n, _, p in apps}
         if args[0] not in by_name:

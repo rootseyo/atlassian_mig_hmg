@@ -52,7 +52,12 @@ def sha1(data: bytes) -> str:
     return hashlib.sha1(data).hexdigest()
 
 
+def zip_meta(zf: zipfile.ZipFile) -> dict:
+    return json.loads(zf.read(MANIFEST)) if MANIFEST in zf.namelist() else {}
+
+
 def plan(zf: zipfile.ZipFile, dest: Path) -> dict[str, list[str]]:
+    """full: 이전 버전에 있었는데 없어진 파일 = removed. partial(send/sync): 보낸 쪽에서 지운 파일 = removed."""
     new, changed, same, protected, unsafe = [], [], [], [], []
     for info in zf.infolist():
         if info.is_dir() or info.filename in SKIP_IN_ZIP:
@@ -71,9 +76,15 @@ def plan(zf: zipfile.ZipFile, dest: Path) -> dict[str, list[str]]:
             changed.append(rel)
         else:
             same.append(rel)
-    files = {r for r in (safe_rel(i.filename) for i in zf.infolist()) if r}
-    old = read_manifest(dest)
-    removed = sorted(f for f in old.get("files", []) if f not in files and (dest / f).is_file() and not is_protected(f))
+    meta = zip_meta(zf)
+    if meta.get("kind") == "partial":
+        listed = [safe_rel(f) for f in meta.get("deleted", [])]
+        removed = sorted(f for f in listed if f and (dest / f).is_file() and not is_protected(f))
+    else:
+        files = {r for r in (safe_rel(i.filename) for i in zf.infolist()) if r}
+        old = read_manifest(dest)
+        removed = sorted(f for f in old.get("files", [])
+                         if f not in files and (dest / f).is_file() and not is_protected(f))
     return {"new": new, "changed": changed, "same": same, "protected": protected, "unsafe": unsafe,
             "removed": removed}
 
@@ -90,8 +101,13 @@ def backup(dest: Path, rels: Sequence[str]) -> Path | None:
     rels = [r for r in rels if (dest / r).is_file()]
     if not rels:
         return None
-    out = dest / "local" / "backup_repo" / f"{datetime.now():%Y%m%d_%H%M%S}.zip"
-    out.parent.mkdir(parents=True, exist_ok=True)
+    folder = dest / "local" / "backup_repo"
+    folder.mkdir(parents=True, exist_ok=True)
+    stamp = f"{datetime.now():%Y%m%d_%H%M%S}"
+    out, n = folder / f"{stamp}.zip", 1
+    while out.exists():  # 같은 초에 여러 번 적용해도 덮어쓰지 않게
+        n += 1
+        out = folder / f"{stamp}_{n}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for r in rels:
             z.write(dest / r, r)
@@ -105,10 +121,19 @@ def apply(zf: zipfile.ZipFile, dest: Path, p: dict[str, list[str]], prune: bool)
         tmp = target.with_name(target.name + ".unpack_tmp")
         tmp.write_bytes(zf.read(rel))
         os.replace(tmp, target)
-    if prune:
+    meta = zip_meta(zf)
+    partial = meta.get("kind") == "partial"
+    if prune or partial:  # partial 은 보낸 쪽에서 명시적으로 지운 파일이므로 항상 반영 (백업 후)
         for rel in p["removed"]:
             (dest / rel).unlink(missing_ok=True)
-    meta = json.loads(zf.read(MANIFEST)) if MANIFEST in zf.namelist() else {}
+    if partial:  # 설치 기록의 파일 목록만 갱신
+        cur = read_manifest(dest)
+        if cur:
+            files = set(cur.get("files", [])) | set(p["new"]) | set(p["changed"]) | set(p["same"])
+            cur["files"] = sorted(files - set(p["removed"]))
+            cur["last_sync"] = {k: meta.get(k) for k in ("packed_at", "commit", "branch", "origin")}
+            (dest / MANIFEST).write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
+        return
     (dest / MANIFEST).write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 
 

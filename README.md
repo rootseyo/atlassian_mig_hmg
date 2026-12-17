@@ -74,15 +74,23 @@ env.read_list(env.PROJECTS_FILE)                                # data/projects.
 sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "env.py").is_file())))
 ```
 
-### 저장소 통째로 옮기기 (로컬 → 운영/테스트 환경)
+### 파일 옮기기: send / sync (로컬 ↔ 운영/테스트 환경)
+보낼 때 저장소 안 경로를 그대로 zip(`sync_<시각>.zip`)에 담아 전송 페이지에 올리고,
+받는 쪽은 `sync`로 **제자리에** 넣습니다. 같은 페이지로 양방향(운영 → 로컬 결과 파일)도 됩니다.
 ```bash
-# 로컬: git 추적 파일 + 새 파일만 묶음 (env·auth.py·output·local 제외, 토큰 보이면 중단) → 페이지 첨부
-python apps/transfer/pack_repo.py --send
-# 운영 - 처음: 페이지에서 hmg_repo.zip 을 내려받아 zip 을 그대로 실행
-python hmg_repo.zip --dest D:\atlassian_mig_hmg
-# 운영 - 이후: 받기 + 적용 (env·output·local 유지, 바뀐 파일은 local/backup_repo/ 에 백업)
-python apps/transfer/unpack_repo.py --download        # --dry-run 미리보기, --prune 없어진 파일 삭제
+# 보내는 쪽
+python main.py send --changed                 # 커밋 안 된 수정·새 파일·삭제
+python main.py send --since origin/main       # 그 이후 바뀐 것 전부
+python main.py send apps/verification/ apps/automation/toggle_rules.py   # 파일·폴더 직접
+python main.py send --all                     # 저장소 전체
+# 받는 쪽
+python main.py sync --dry-run                 # 무엇이 바뀌는지만
+python main.py sync                           # 받기 → 확인 → 적용 → 첨부 삭제
 ```
+* env·auth.py·output/·local/·input/ 은 보내지도, 덮어쓰지도 않습니다. 토큰처럼 보이는 문자열이 있으면 send 가 멈춥니다.
+* 보낸 순서대로 적용, 자기가 보낸 묶음은 건너뜀, 바뀌거나 지워지는 파일은 `local/backup_repo/`에 백업, 기록은 `local/sync_log.jsonl`.
+* 처음 설치(운영에 아직 아무것도 없을 때): `pack_repo.py --send` → 페이지에서 `hmg_repo.zip` 받기 → `python hmg_repo.zip --dest <폴더>`.
+* 이름 패턴이 다른 첨부(예전 `send_file`)는 sync 가 목록만 보여 줍니다 → `download.py`로 받기.
 
 ### 예전 작업 폴더에서 옮겨 올 때 (운영/테스트 환경)
 앱마다 흩어져 있던 `env`, `.env`, `auth.py`를 루트 `env` 하나로 합칩니다. 키는 버리거나 이름을 바꾸지 않고,
