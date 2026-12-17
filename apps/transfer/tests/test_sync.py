@@ -103,12 +103,12 @@ def test_dry_run_keeps_everything(repo, tmp_path):
     assert page.deleted == []
 
 
-def test_full_package_does_not_delete(repo, tmp_path):
+def test_full_package_removes_files_gone_from_repo(repo, tmp_path):
     full = make_pkg(tmp_path / "hmg_repo.zip", {"apps/a/main.py": "full a"}, kind="full")
     (repo / up.MANIFEST).write_text(json.dumps({"files": ["apps/b/gone.py"]}))
     assert sync.main([str(full), "--yes"]) == 0
     assert (repo / "apps" / "a" / "main.py").read_text() == "full a"
-    assert (repo / "apps" / "b" / "gone.py").exists()
+    assert not (repo / "apps" / "b" / "gone.py").exists()        # 백업 후 삭제
 
 
 def test_send_from_paths_and_git(monkeypatch, tmp_path):
@@ -145,3 +145,32 @@ def test_build_zip_partial_manifest(tmp_path, monkeypatch):
     out = pk.build_zip(["a.py"], tmp_path / "o" / "s.zip", {"commit": "c"}, kind="partial", deleted=["b.py"])
     meta = up.zip_meta(zipfile.ZipFile(out))
     assert meta["kind"] == "partial" and meta["deleted"] == ["b.py"] and meta["origin"]
+
+
+def test_full_package_removes_deleted_files(tmp_path):
+    root = tmp_path / "ops"
+    (root / "apps" / "announcer" / "__pycache__").mkdir(parents=True)
+    (root / "apps" / "announcer" / "main.py").write_text("old")
+    (root / "apps" / "announcer" / "__pycache__" / "main.cpython-312.pyc").write_text("x")
+    (root / "apps" / "keep").mkdir(parents=True)
+    (root / "apps" / "keep" / "mine.py").write_text("user file")       # 설치 기록·삭제 목록에 없음 → 유지
+    (root / ".env").write_text("S=1")
+    full = make_pkg(tmp_path / "hmg_repo.zip", {"apps/a/main.py": "a"}, kind="full",
+                    deleted=["apps/announcer/main.py", ".env"])
+    assert up.main([str(full), "--dest", str(root), "--yes"]) == 0
+    assert not (root / "apps" / "announcer").exists()                  # 파일 + 빈 폴더 정리
+    assert (root / "apps" / "keep" / "mine.py").exists() and (root / ".env").exists()
+    bak = list((root / "local" / "backup_repo").glob("*.zip"))
+    assert bak and "apps/announcer/main.py" in zipfile.ZipFile(bak[0]).namelist()
+    # --keep-removed 면 남김
+    (root / "apps" / "announcer").mkdir(parents=True)
+    (root / "apps" / "announcer" / "main.py").write_text("old")
+    assert up.main([str(full), "--dest", str(root), "--yes", "--keep-removed"]) == 0
+    assert (root / "apps" / "announcer" / "main.py").exists()
+
+
+def test_deleted_in_history_parses_renames(monkeypatch):
+    out = "\nD\0apps/announcer/main.py\0R100\0env.example\0.env.example\0\nD\0apps/x/still.py\0"
+    monkeypatch.setattr(pk, "git", lambda *a: out)
+    monkeypatch.setattr(pk, "ROOT", Path("/nonexistent-root"))
+    assert pk.deleted_in_history([".env.example", "apps/x/still.py"]) == ["apps/announcer/main.py", "env.example"]

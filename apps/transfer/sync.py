@@ -63,23 +63,19 @@ def show(name: str, meta: dict[str, Any], p: dict[str, list[str]], limit: int = 
             print(f"   {mark} {r}")
         if len(p[key]) > limit:
             print(f"   ... 외 {len(p[key]) - limit}개")
-    if meta.get("kind") != "partial" and p["removed"]:
-        print("   (전체 묶음에서 없어진 파일은 지우지 않습니다. 지우려면 unpack_repo.py --prune)")
 
 
 def apply_one(path: Path, dest: Path, dry_run: bool) -> tuple[bool, dict[str, list[str]], dict[str, Any]]:
     with zipfile.ZipFile(path) as zf:
         meta = up.zip_meta(zf)
         p = up.plan(zf, dest)
-        if meta.get("kind") != "partial":
-            p["removed"] = []  # 전체 묶음은 sync 에서 삭제하지 않음
         if p["unsafe"]:
             print(f"  [중단] 폴더 밖을 가리키는 경로: {p['unsafe'][:5]}")
             return False, p, meta
         if dry_run:
             return True, p, meta
         bak = up.backup(dest, p["changed"] + p["removed"])
-        up.apply(zf, dest, p, prune=False)
+        up.apply(zf, dest, p, prune=True)
     if bak:
         print(f"  백업: {bak}")
     return True, p, meta

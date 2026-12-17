@@ -8,7 +8,8 @@
 
   * env · .env · auth.py · output/ · local/ · input/ 은 절대 덮어쓰거나 지우지 않습니다.
   * 바뀌는 파일은 먼저 local/backup_repo/<시각>.zip 으로 백업합니다.
-  * 이전 버전에 있었는데 새 버전에서 없어진 파일은 목록만 보여 줍니다 (--prune 이면 삭제).
+  * 저장소에서 지운 파일(묶음의 삭제 목록)과 이전 설치에 있었는데 새 버전에 없는 파일은 백업 후 지웁니다
+    (--keep-removed 면 남김).
   * 기본은 미리보기 없이 확인 후 적용. --yes 면 묻지 않음, --dry-run 이면 바꾸지 않음.
 """
 
@@ -57,7 +58,7 @@ def zip_meta(zf: zipfile.ZipFile) -> dict:
 
 
 def plan(zf: zipfile.ZipFile, dest: Path) -> dict[str, list[str]]:
-    """full: 이전 버전에 있었는데 없어진 파일 = removed. partial(send/sync): 보낸 쪽에서 지운 파일 = removed."""
+    """removed = 묶음의 삭제 목록(저장소에서 지운 파일) + (전체 묶음이면) 이전 설치 기록엔 있는데 새 버전에 없는 파일."""
     new, changed, same, protected, unsafe = [], [], [], [], []
     for info in zf.infolist():
         if info.is_dir() or info.filename in SKIP_IN_ZIP:
@@ -77,14 +78,11 @@ def plan(zf: zipfile.ZipFile, dest: Path) -> dict[str, list[str]]:
         else:
             same.append(rel)
     meta = zip_meta(zf)
-    if meta.get("kind") == "partial":
-        listed = [safe_rel(f) for f in meta.get("deleted", [])]
-        removed = sorted(f for f in listed if f and (dest / f).is_file() and not is_protected(f))
-    else:
+    listed = {r for r in (safe_rel(f) for f in meta.get("deleted", [])) if r}
+    if meta.get("kind") != "partial":  # 전체 묶음: 이전 설치 기록에 있었는데 새 버전에 없는 파일도
         files = {r for r in (safe_rel(i.filename) for i in zf.infolist()) if r}
-        old = read_manifest(dest)
-        removed = sorted(f for f in old.get("files", [])
-                         if f not in files and (dest / f).is_file() and not is_protected(f))
+        listed |= {f for f in read_manifest(dest).get("files", []) if f not in files}
+    removed = sorted(f for f in listed if (dest / f).is_file() and not is_protected(f))
     return {"new": new, "changed": changed, "same": same, "protected": protected, "unsafe": unsafe,
             "removed": removed}
 
@@ -114,6 +112,23 @@ def backup(dest: Path, rels: Sequence[str]) -> Path | None:
     return out
 
 
+def remove_empty_dirs(dest: Path, removed: Sequence[str]) -> None:
+    """파일을 지운 뒤 비었거나 __pycache__ 만 남은 폴더를 정리 (저장소 루트까지는 올라가지 않음)."""
+    import shutil
+    dirs = sorted({(dest / r).parent for r in removed}, key=lambda d: len(d.parts), reverse=True)
+    for d in dirs:
+        while d != dest and dest in d.parents and d.is_dir():
+            left = [c for c in d.iterdir()]
+            if left and all(c.name == "__pycache__" and c.is_dir() for c in left):
+                for c in left:
+                    shutil.rmtree(c, ignore_errors=True)
+                left = []
+            if left:
+                break
+            d.rmdir()
+            d = d.parent
+
+
 def apply(zf: zipfile.ZipFile, dest: Path, p: dict[str, list[str]], prune: bool) -> None:
     for rel in p["new"] + p["changed"]:
         target = dest / rel
@@ -123,9 +138,10 @@ def apply(zf: zipfile.ZipFile, dest: Path, p: dict[str, list[str]], prune: bool)
         os.replace(tmp, target)
     meta = zip_meta(zf)
     partial = meta.get("kind") == "partial"
-    if prune or partial:  # partial 은 보낸 쪽에서 명시적으로 지운 파일이므로 항상 반영 (백업 후)
+    if prune:  # 지운 파일 반영 (호출 전에 백업)
         for rel in p["removed"]:
             (dest / rel).unlink(missing_ok=True)
+        remove_empty_dirs(dest, p["removed"])
     if partial:  # 설치 기록의 파일 목록만 갱신
         cur = read_manifest(dest)
         if cur:
@@ -170,7 +186,8 @@ def main(argv: Sequence[str] | None = None, zip_path: str | None = None) -> int:
     ap.add_argument("--dest", type=Path, help="풀 폴더 (기본: 이 스크립트가 있는 프로젝트, zip 실행이면 물어봄)")
     ap.add_argument("--download", action="store_true", help="Confluence 페이지에서 zip 을 먼저 받음 (첨부는 삭제됨)")
     ap.add_argument("--page-id", help="받을 페이지 ID (기본: download.py 의 기본 페이지)")
-    ap.add_argument("--prune", action="store_true", help="새 버전에서 없어진 파일 삭제")
+    ap.add_argument("--keep-removed", action="store_true", help="지운 파일·없어진 파일을 지우지 않고 남김")
+    ap.add_argument("--prune", action="store_true", help=argparse.SUPPRESS)  # 예전 옵션 (이제 기본 동작)
     ap.add_argument("--dry-run", action="store_true", help="바뀔 내용만 보여 주고 끝냄")
     ap.add_argument("--yes", "-y", action="store_true", help="확인 없이 적용")
     args = ap.parse_args(argv)
@@ -218,19 +235,20 @@ def main(argv: Sequence[str] | None = None, zip_path: str | None = None) -> int:
         if p["unsafe"]:
             print(f"[중단] 폴더 밖을 가리키는 경로가 있습니다: {p['unsafe'][:5]}")
             return 2
-        if p["removed"] and not args.prune:
-            print("   (없어진 파일은 그대로 둡니다. 지우려면 --prune)")
+        prune = not args.keep_removed
+        if p["removed"] and not prune:
+            print("   (--keep-removed: 지운 파일을 그대로 둡니다)")
         if args.dry_run:
             return 0
-        if not (p["new"] or p["changed"] or (args.prune and p["removed"])):
+        if not (p["new"] or p["changed"] or (prune and p["removed"])):
             print("바꿀 파일이 없습니다.")
             apply(zf, dest, p, False)
             return 0
         if interactive and not ask("적용할까요?"):
             return 1
         dest.mkdir(parents=True, exist_ok=True)
-        bak = backup(dest, p["changed"] + (p["removed"] if args.prune else []))
-        apply(zf, dest, p, args.prune)
+        bak = backup(dest, p["changed"] + (p["removed"] if prune else []))
+        apply(zf, dest, p, prune)
 
     if bak:
         print(f"백업: {bak}")

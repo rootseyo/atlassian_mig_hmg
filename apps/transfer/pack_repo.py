@@ -71,6 +71,29 @@ def list_files(committed_only: bool) -> tuple[list[str], list[str]]:
     return files, sorted(set(untracked) & set(files))
 
 
+def deleted_in_history(files: Sequence[str]) -> list[str]:
+    """git 기록에서 지워졌거나 이름이 바뀐(예전 이름) 파일 중 지금 없는 것 → 받는 쪽에서도 지움."""
+    try:
+        out = git("log", "--diff-filter=DR", "--name-status", "-z", "--pretty=format:")
+    except subprocess.CalledProcessError:
+        return []
+    parts = [x.strip("\n") for x in out.split("\0")]
+    gone: set[str] = set()
+    i = 0
+    while i < len(parts):
+        st = parts[i]
+        if st.startswith("R") and i + 2 < len(parts):
+            gone.add(parts[i + 1])
+            i += 3
+        elif st.startswith("D") and i + 1 < len(parts):
+            gone.add(parts[i + 1])
+            i += 2
+        else:
+            i += 1
+    present = set(files)
+    return sorted(f for f in gone if f and f not in present and not (ROOT / f).exists())
+
+
 def scan_secrets(files: Sequence[str]) -> list[tuple[str, str]]:
     hits = []
     for f in files:
@@ -155,7 +178,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         args.out = Path(prompt_value("zip 경로", str(args.out))).expanduser()
         args.send = confirm("만든 뒤 Confluence 페이지로 바로 보낼까요? (send_file)", default=False)
 
-    out = build_zip(files, args.out.resolve(), info)
+    deleted = deleted_in_history(files)
+    if deleted:
+        print(f"지운 파일 {len(deleted)}개도 기록합니다 (받는 쪽에서 백업 후 삭제): "
+              + ", ".join(deleted[:5]) + (" ..." if len(deleted) > 5 else ""))
+    out = build_zip(files, args.out.resolve(), info, deleted=deleted)
     print(f"\n만들었습니다: {out}  ({out.stat().st_size / 1_048_576:.1f} MB)")
 
     if args.send:

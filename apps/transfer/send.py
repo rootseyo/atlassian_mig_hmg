@@ -162,6 +162,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     kind = "partial"
     if args.all:
         files, _ = pk.list_files(committed_only=False)
+        deleted = pk.deleted_in_history(files)
         kind = "full"
     elif args.changed or args.since:
         files, deleted = from_git(args.since)
