@@ -28,6 +28,13 @@ python apps/automation/toggle_rules.py restore --snapshot output/snapshots/autom
 
 * 대상: 룰의 프로젝트가 **모두** 파일 안에 있는 ENABLED 룰. 파일 밖 프로젝트도 걸린 룰은 기본 제외(`--include-mixed`), 글로벌 룰은 항상 제외
 * 스냅샷(`output/snapshots/automation_off_<target>_<시각>.json` + `.csv`): 끄기 **전에** 룰 원본 JSON·이전 상태를 저장하고, 건마다 결과를 기록
+* 룰 목록: 관리자 전체 목록(`project/GLOBAL/rule`)을 먼저 읽고, 거기에 프로젝트 룰이 하나도 없으면 경고 후
+  projects 파일의 프로젝트마다 `project/<ID>/rule` 을 따로 읽어 합칩니다 (`--per-project auto|always|never`).
+  프로젝트 목록에서만 보이고 범위 정보가 없는 룰은 '범위 추정'으로 따로 보여 주고 기본 제외(`--include-inferred`).
+  관리자 경로로 상태 변경이 404 면 그 룰의 프로젝트 경로로 한 번 더 시도합니다.
+* 디버깅: 미리보기·실행·원복 모두 결과 JSON 의 `debug` 와 `.log` 에 버전·옵션·수집 방식·분류 건수·HTTP 호출(실패 응답 포함)·로그를,
+  CSV 에 `found_via`·`scope_inferred`·`off_method`·`off_http` 등을 남깁니다. 운영환경에서
+  `python main.py debug apps/automation/output/snapshots` 로 보내면 개발 PC 에서 그대로 분석할 수 있습니다.
 * 룰 주소: 드라이런·실제 실행·원복 모두 처리하는 룰마다 편집 화면 주소(`<DC>/secure/AutomationGlobalAdminAction!default.jspa#/rule/<id>`)를
   콘솔에 출력하고, 미리보기·결과 CSV 의 `url` 열에 기록합니다.
 * 원복은 스냅샷에서 **이 스크립트가 끈 룰만** 다시 켭니다. 원래 꺼져 있던 룰·이미 켜진 룰·삭제된 룰은 건너뜀. 여러 번 실행해도 안전

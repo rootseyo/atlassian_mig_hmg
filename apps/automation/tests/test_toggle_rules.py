@@ -161,3 +161,90 @@ def test_rule_links_in_console_and_csv(fake, capsys):
     assert all(url(i) in out for i in (1, 2, 7))
     rows = list(csv.DictReader(snap.with_suffix(".csv").open(encoding="utf-8-sig")))
     assert all(r["url"] == url(int(r["rule_id"])) for r in rows)
+
+
+class ProjectOnlyDC(FakeDC):
+    """관리자 전체 목록(GLOBAL)에 프로젝트 룰이 안 나오는 버전 흉내.
+
+    - GLOBAL 목록: 글로벌 룰(4, 8)만
+    - project/<id>/rule: 그 프로젝트 룰 (1·2는 projects 정보 있음, 7은 정보 없음 = 범위 추정)
+    - 룰 상태 변경은 관리자 경로가 404, 프로젝트 경로만 됨
+    """
+
+    def request(self, method, url, json=None, timeout=None):
+        path = urlparse(url).path
+        if path == "/rest/cb-automation/latest/project/GLOBAL/rule":
+            return R(body=[copy.deepcopy(self.rules[i]) for i in (4, 8)])
+        m = __import__("re").match(r"^/rest/cb-automation/latest/project/(\d+)/rule$", path)
+        if m:
+            pid = m.group(1)
+            out = []
+            for r in self.rules.values():
+                ids = tr.rule_project_ids(r) or set()
+                if pid in ids and r["id"] != 7:
+                    out.append(copy.deepcopy(r))
+            if pid == "200":
+                r7 = copy.deepcopy(self.rules[7])
+                r7.pop("ruleScope", None)
+                out.append(r7)
+            return R(body=out)
+        if "/project/GLOBAL/rule/" in path and method == "PUT":
+            return R(404, {"message": "not here"})
+        if "/project/" in path and "/rule/" in path and "/GLOBAL/" not in path:
+            path = path.replace(path.split("/project/")[1].split("/")[0], "GLOBAL", 1)
+            return super().request(method, "https://x" + path, json=json, timeout=timeout)
+        return super().request(method, url, json=json, timeout=timeout)
+
+
+@pytest.fixture
+def pfake(monkeypatch, tmp_path):
+    site = ProjectOnlyDC()
+    monkeypatch.setattr(tr, "build_session", lambda target, auth="auto": (site, BASE))
+    monkeypatch.setattr(tr, "SNAPSHOT_DIR", tmp_path / "snap")
+    monkeypatch.setattr(tr.time, "sleep", lambda s: None)
+    pf = tmp_path / "projects.txt"
+    pf.write_text("A\nB\n", encoding="utf-8")
+    return site, pf, tmp_path
+
+
+def test_per_project_fallback_inferred_and_debug_files(pfake, capsys):
+    import csv
+    site, pf, tmp = pfake
+    assert tr.main(["off", "--projects-file", str(pf)]) == 0
+    out = capsys.readouterr().out
+    assert "프로젝트 룰이 하나도 없습니다" in out and "범위 추정" in out
+    prev = next((tmp / "snap").glob("*_preview.json"))
+    data = json.loads(prev.read_text(encoding="utf-8"))
+    assert [e["id"] for e in data["entries"]] == [1, 2]                  # 7(범위 추정)은 기본 제외
+    dbg = data["debug"]
+    assert dbg["collect"]["per_project"] is True and dbg["collect"]["inferred"] == 1
+    assert dbg["counts"]["inferred"] == 1 and dbg["excluded_samples"]["inferred"][0]["id"] == 7
+    assert dbg["http_calls"] >= 4 and any("GLOBAL/rule" in line or "전체 목록" in line for line in dbg["log"])
+    assert prev.with_suffix(".log").read_text(encoding="utf-8").count("/rest/cb-automation") >= 3
+    rows = list(csv.DictReader(prev.with_suffix(".csv").open(encoding="utf-8-sig")))
+    assert {r["rule_id"]: r["found_via"] for r in rows} == {"1": "project:100", "2": "project:100,200"}
+
+    # 포함해서 실제로 끄기: 관리자 경로 404 → 프로젝트 경로로 성공, 기록 남음
+    snap = tmp / "snap" / "p.json"
+    assert tr.main(["off", "--projects-file", str(pf), "--include-inferred", "--apply", "--snapshot", str(snap)]) == 0
+    data = json.loads(snap.read_text(encoding="utf-8"))
+    assert {e["id"]: e["off_result"] for e in data["entries"]} == {1: "DISABLED", 2: "DISABLED", 7: "DISABLED"}
+    assert all(e["off_method"].startswith("project/") for e in data["entries"])
+    assert {e["id"]: e["scope_inferred"] for e in data["entries"]} == {1: False, 2: False, 7: True}
+    assert data["debug"]["result"] == {"ok": 3, "fail": 0}
+    assert data["debug"]["http_failures"] and data["debug"]["http_failures"][0]["status"] == 404
+    assert site.rules[7]["state"] == "DISABLED"
+
+    # 원복도 프로젝트 목록으로 현재 상태를 읽고 다시 켬
+    assert tr.main(["restore", "--snapshot", str(snap), "--apply"]) == 0
+    assert all(site.rules[i]["state"] == "ENABLED" for i in (1, 2, 7))
+    data = json.loads(snap.read_text(encoding="utf-8"))
+    assert data["debug"]["mode"] == "restore" and data["restores"][-1] == {"at": data["restores"][-1]["at"], "ok": 3, "fail": 0}
+
+
+def test_restore_refuses_preview(fake):
+    site, pf, tmp = fake
+    assert tr.main(["off", "--projects-file", str(pf)]) == 0
+    prev = next((tmp / "snap").glob("*_preview.json"))
+    with pytest.raises(SystemExit):
+        tr.main(["restore", "--snapshot", str(prev), "--apply"])
