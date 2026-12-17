@@ -28,6 +28,8 @@ python apps/automation/toggle_rules.py restore --snapshot output/snapshots/autom
 
 * 대상: 룰의 프로젝트가 **모두** 파일 안에 있는 ENABLED 룰. 파일 밖 프로젝트도 걸린 룰은 기본 제외(`--include-mixed`), 글로벌 룰은 항상 제외
 * 스냅샷(`output/snapshots/automation_off_<target>_<시각>.json` + `.csv`): 끄기 **전에** 룰 원본 JSON·이전 상태를 저장하고, 건마다 결과를 기록
+* 룰 주소: 드라이런·실제 실행·원복 모두 처리하는 룰마다 편집 화면 주소(`<DC>/secure/AutomationGlobalAdminAction!default.jspa#/rule/<id>`)를
+  콘솔에 출력하고, 미리보기·결과 CSV 의 `url` 열에 기록합니다.
 * 원복은 스냅샷에서 **이 스크립트가 끈 룰만** 다시 켭니다. 원래 꺼져 있던 룰·이미 켜진 룰·삭제된 룰은 건너뜀. 여러 번 실행해도 안전
 * 스냅샷의 사이트 URL과 env의 URL이 다르면 원복을 멈춤
 * 끄는 방식: `PUT .../rule/{id}/state` → 미지원(404/405)이면 룰 전체 GET 후 state만 바꿔 `PUT .../rule/{id}` (`--method`로 고정)

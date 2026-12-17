@@ -131,3 +131,33 @@ def test_limit_and_site_guard(fake, monkeypatch):
     monkeypatch.setattr(tr, "build_session", lambda target, auth="auto": (site, "https://other.example"))
     with pytest.raises(SystemExit):
         tr.main(["restore", "--snapshot", str(snap), "--apply"])
+
+
+def test_rule_links_in_console_and_csv(fake, capsys):
+    import csv
+    site, pf, tmp = fake
+    url = lambda i: f"{BASE}/secure/AutomationGlobalAdminAction!default.jspa#/rule/{i}"  # noqa: E731
+    # 드라이런 1건
+    assert tr.main(["off", "--projects-file", str(pf), "--limit", "1"]) == 0
+    out = capsys.readouterr().out
+    assert url(1) in out and url(2) not in out
+    prev = next((tmp / "snap").glob("*_preview.csv"))
+    rows = list(csv.DictReader(prev.open(encoding="utf-8-sig")))
+    assert [(r["rule_id"], r["url"]) for r in rows] == [("1", url(1))]
+    # 실제 여러 건
+    snap = tmp / "snap" / "s.json"
+    assert tr.main(["off", "--projects-file", str(pf), "--apply", "--snapshot", str(snap)]) == 0
+    out = capsys.readouterr().out
+    assert all(url(i) in out for i in (1, 2, 7))
+    rows = list(csv.DictReader(snap.with_suffix(".csv").open(encoding="utf-8-sig")))
+    assert {r["rule_id"]: r["url"] for r in rows} == {str(i): url(i) for i in (1, 2, 7)}
+    # 원복: 예전 스냅샷(주소 없음)도 주소 표시
+    data = json.loads(snap.read_text(encoding="utf-8"))
+    for e in data["entries"]:
+        e.pop("url", None)
+    snap.write_text(json.dumps(data), encoding="utf-8")
+    assert tr.main(["restore", "--snapshot", str(snap), "--apply"]) == 0
+    out = capsys.readouterr().out
+    assert all(url(i) in out for i in (1, 2, 7))
+    rows = list(csv.DictReader(snap.with_suffix(".csv").open(encoding="utf-8-sig")))
+    assert all(r["url"] == url(int(r["rule_id"])) for r in rows)

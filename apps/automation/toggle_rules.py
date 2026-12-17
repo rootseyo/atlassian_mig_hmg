@@ -158,13 +158,20 @@ def save_json(path: Path, data: Any) -> None:
     os.replace(tmp, path)
 
 
-def save_csv(path: Path, entries: list[dict[str, Any]]) -> None:
+def rule_url(base: str, rule_id: Any) -> str:
+    """Jira DC Automation 룰 편집 화면 주소 (관리자 화면, 프로젝트 룰도 열림)."""
+    if not base or rule_id in (None, ""):
+        return ""
+    return f"{base.rstrip('/')}/secure/AutomationGlobalAdminAction!default.jspa#/rule/{rule_id}"
+
+
+def save_csv(path: Path, entries: list[dict[str, Any]], base: str = "") -> None:
     with open(path, "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
-        w.writerow(["rule_id", "name", "projects", "state_before", "off_result", "restore_result"])
+        w.writerow(["rule_id", "name", "projects", "state_before", "off_result", "restore_result", "url"])
         for e in entries:
             w.writerow([e["id"], e["name"], " ".join(e["projects"]), e["state_before"], e.get("off_result", ""),
-                        e.get("restore_result", "")])
+                        e.get("restore_result", ""), e.get("url") or rule_url(base, e["id"])])
 
 
 def latest_snapshot() -> Path | None:
@@ -174,19 +181,22 @@ def latest_snapshot() -> Path | None:
 
 # ── 명령 ─────────────────────────────────────────────────────
 
-def print_plan(c: dict[str, list], id_to_key: dict[str, str], include_mixed: bool, show: int = 40) -> None:
+def print_plan(c: dict[str, list], id_to_key: dict[str, str], include_mixed: bool, base: str = "",
+               targets: list | None = None) -> None:
     print(f"\n  끌 대상(ENABLED)       : {len(c['target'])}")
     print(f"  이미 꺼진 룰(대상 프로젝트): {len(c['already_disabled'])}  (건드리지 않음)")
     print(f"  섞인 룰(파일 밖 프로젝트 포함): {len(c['mixed'])}"
           + ("" if include_mixed else "  (제외 — 포함하려면 --include-mixed)"))
     print(f"  글로벌 룰               : {len(c['global'])}  (항상 제외)")
     print(f"  다른 프로젝트 룰        : {len(c['other'])}")
-    for r in c["target"][:show]:
+    todo = c["target"] if targets is None else targets
+    if todo:
+        print(f"\n  이번에 처리할 룰 {len(todo)}건:")
+    for r in todo:
         print(f"   - [{r.get('id')}] {r.get('name')}  ({', '.join(keys_of(r, id_to_key))})")
-    if len(c["target"]) > show:
-        print(f"   ... 외 {len(c['target']) - show}건 (스냅샷 CSV 참고)")
+        print(f"     {rule_url(base, r.get('id'))}")
     for r in c["mixed"][:10]:
-        print(f"   ? 섞임 [{r.get('id')}] {r.get('name')}  ({', '.join(keys_of(r, id_to_key))})")
+        print(f"   ? 섞임 [{r.get('id')}] {r.get('name')}  ({', '.join(keys_of(r, id_to_key))})  {rule_url(base, r.get('id'))}")
 
 
 def cmd_off(args: argparse.Namespace, interactive: bool) -> int:
@@ -202,14 +212,14 @@ def cmd_off(args: argparse.Namespace, interactive: bool) -> int:
     log(f"전체 룰 {len(rules)}건")
     c = classify(rules, id_to_key, args.include_mixed)
     targets = c["target"][: args.limit] if args.limit else c["target"]
-    print_plan(c, id_to_key, args.include_mixed)
+    print_plan(c, id_to_key, args.include_mixed, base, targets)
     if args.limit:
         print(f"\n  --limit {args.limit}: 이번에는 {len(targets)}건만 처리")
 
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     snap = Path(args.snapshot) if args.snapshot else SNAPSHOT_DIR / f"automation_off_{args.target.lower()}_{ts}.json"
     entries = [{"id": r.get("id"), "name": r.get("name"), "projects": keys_of(r, id_to_key),
-                "state_before": r.get("state"), "rule": r} for r in targets]
+                "state_before": r.get("state"), "url": rule_url(base, r.get("id")), "rule": r} for r in targets]
     data = {"kind": "automation_off", "target": args.target, "base_url": base, "created_at": ts,
             "projects_file": str(args.projects_file), "applied": False, "method": None, "entries": entries}
 
@@ -219,7 +229,7 @@ def cmd_off(args: argparse.Namespace, interactive: bool) -> int:
     if not args.apply:
         preview = snap.with_name(snap.stem + "_preview.csv")
         preview.parent.mkdir(parents=True, exist_ok=True)
-        save_csv(preview, entries)
+        save_csv(preview, entries, base)
         log(f"미리보기만 했습니다 (변경 없음). 대상 목록: {preview}")
         log("실제로 끄려면 --apply (처음엔 --limit 1 권장)")
         return 0
@@ -239,12 +249,12 @@ def cmd_off(args: argparse.Namespace, interactive: bool) -> int:
         save_json(snap, data)
         ok, fail = ok + success, fail + (not success)
         log(f"  [{i}/{len(entries)}] {'OFF' if success else '실패'}  [{e['id']}] {e['name']}"
-            + ("" if success else f"  — {how}"))
+            + ("" if success else f"  — {how}") + f"\n      {e['url']}")
         time.sleep(args.delay)
 
     verify(session, base, entries, "DISABLED", "off_result", args.timeout)
     save_json(snap, data)
-    save_csv(snap.with_suffix(".csv"), entries)
+    save_csv(snap.with_suffix(".csv"), entries, base)
     log(f"끝: OFF {ok}건, 실패 {fail}건")
     log(f"스냅샷: {snap}")
     print("\n원복(다시 켜기):")
@@ -298,10 +308,12 @@ def cmd_restore(args: argparse.Namespace, interactive: bool) -> int:
             todo.append(e)
     print(f"\n  스냅샷 : {snap}\n  사이트 : {base} ({target})  끈 시각: {data.get('created_at')}")
     print(f"  다시 켤 룰: {len(todo)}   건너뜀: {len(skip)}")
-    for e in todo[:40]:
-        print(f"   + [{e['id']}] {e['name']}  ({' '.join(e['projects'])})")
+    for e in data["entries"]:
+        e.setdefault("url", rule_url(base, e["id"]))  # 예전 스냅샷에도 주소 채움
+    for e in todo:
+        print(f"   + [{e['id']}] {e['name']}  ({' '.join(e['projects'])})\n     {e['url']}")
     for e, why in skip[:20]:
-        print(f"   · [{e['id']}] {e['name']} — {why}")
+        print(f"   · [{e['id']}] {e['name']} — {why}  {e['url']}")
     if not todo:
         log("다시 켤 룰이 없습니다.")
         return 0
@@ -320,11 +332,11 @@ def cmd_restore(args: argparse.Namespace, interactive: bool) -> int:
         save_json(snap, data)
         ok, fail = ok + success, fail + (not success)
         log(f"  [{i}/{len(todo)}] {'ON' if success else '실패'}  [{e['id']}] {e['name']}"
-            + ("" if success else f"  — {how}"))
+            + ("" if success else f"  — {how}") + f"\n      {e['url']}")
         time.sleep(args.delay)
     verify(session, base, todo, "ENABLED", "restore_result", args.timeout)
     save_json(snap, data)
-    save_csv(snap.with_suffix(".csv"), data["entries"])
+    save_csv(snap.with_suffix(".csv"), data["entries"], base)
     log(f"끝: ON {ok}건, 실패 {fail}건 (결과는 스냅샷 파일에 기록)")
     return 0 if not fail else 3
 
