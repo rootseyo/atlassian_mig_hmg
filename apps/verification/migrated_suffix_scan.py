@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Migrated 접미사 스캔 - 사이트 전체 Jira 설정 객체의 (migrated)/(migrated N) 현황 (조회 전용).
 
-JCMA가 이름 충돌을 피하려고 붙인 `(migrated)` / `(migrated N)` 접미사를 13개 객체 유형에서 찾고,
+JCMA가 이름 충돌을 피하려고 붙인 `(migrated)` / `(migrated N)` 접미사를 15개 객체 유형에서 찾고,
 접미사를 뗀 이름(base_name)의 기존 객체가 있는지(= 통합 후보), 설명에 `(Migrated on ...)` 마커가
 있는지 표시한다. Confluence 페이지 "[현황] Migrated 접미사 스캔 결과" 형식을 따른다.
 
@@ -65,6 +65,8 @@ CATEGORIES: list[tuple[str, str, str]] = [
     ("issuesecurityscheme", "이슈 보안 스킴 (Issue Security Scheme)", "/secure/admin/ViewIssueSecuritySchemes.jspa"),
     ("priority", "우선순위 (Priority)", "/secure/admin/ViewPriorities.jspa"),
     ("securitylevel", "보안 레벨 (Security Level)", "/secure/admin/ViewIssueSecuritySchemes.jspa"),
+    ("customfield", "사용자 정의 필드 (Custom Field)", "/secure/admin/ViewCustomFields.jspa"),
+    ("priorityscheme", "우선순위 스킴 (Priority Scheme)", "/jira/settings/issues/priority-schemes"),
 ]
 CATEGORY_KEYS = [c[0] for c in CATEGORIES]
 TITLES = {c[0]: c[1] for c in CATEGORIES}
@@ -167,6 +169,21 @@ class Scanner:
             return [_item(p) for p in self.client.paginate(f"{API}/priority/search")]
         except NotFound:
             return [_item(p) for p in self.client.get(f"{API}/priority") or []]
+
+    def fetch_customfield(self) -> list[dict[str, Any]]:
+        """사용자 정의 필드 — Cloud 는 이름 중복을 허용해 이관 시 '(migrated)' 가 붙은 채 남는다."""
+        try:
+            raw = list(self.client.paginate(f"{API}/field/search", [("type", "custom")], page_size=100))
+        except NotFound:  # field/search 가 없으면 전체 목록에서 custom 만
+            raw = [f for f in self.client.get(f"{API}/field") or [] if f.get("custom")]
+        out = []
+        for f in raw:
+            schema = f.get("schema") or {}
+            out.append(_item(f, extra={"scope": (schema.get("custom") or schema.get("type") or "").split(":")[-1]}))
+        return out
+
+    def fetch_priorityscheme(self) -> list[dict[str, Any]]:
+        return [_item(p) for p in self.client.paginate(f"{API}/priorityscheme")]
 
     def fetch_securitylevel(self) -> list[dict[str, Any]]:
         names = {str(s.get("id")): s.get("name", "") for s in self._security_schemes()}

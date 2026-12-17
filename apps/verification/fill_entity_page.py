@@ -53,7 +53,7 @@ NOTE_MARKER = "[fill_entity_page]"
 # 페이지 행 제목 → (스캔 카테고리, 함께 보여 줄 보조 카테고리)
 ROWS: dict[str, tuple[str | None, list[str]]] = {
     "Issue Type": ("issuetype", ["issuetypescheme"]),
-    "Custom Field": (None, []),
+    "Custom Field": ("customfield", []),
     "Status": ("status", []),
     "Permission Scheme": ("permissionscheme", []),
     "Issue Security": ("issuesecurityscheme", ["securitylevel"]),
@@ -62,12 +62,16 @@ ROWS: dict[str, tuple[str | None, list[str]]] = {
     "Screen": ("screen", []),
     "Screen Scheme": ("screenscheme", []),
     "Issue Type Screen Scheme": ("issuetypescreenscheme", []),
-    "Priority Scheme": ("priority", []),
+    "Priority Scheme": ("priorityscheme", []),
     "Notification Scheme": ("notificationscheme", []),
 }
 IDMAP_FILES = {"issuetype": "id-mappings-jira-classic-issueType.html", "screen": "id-mappings-jira-classic-screen.html",
                "workflow": "id-mappings-jira-classic-workflow.html",
-               "securitylevel": "id-mappings-jira-classic-issueSecurityLevel.html"}
+               "securitylevel": "id-mappings-jira-classic-issueSecurityLevel.html",
+               "customfield": "id-mappings-jira-classic-customField.html",
+               "priorityscheme": "id-mappings-jira-priorityScheme.html"}
+# 예전 스캔(유형 없음)일 때 대신 쓰는 카테고리 / 표시
+FALLBACK = {"priorityscheme": "priority"}
 
 
 def esc(s: Any) -> str:
@@ -111,6 +115,8 @@ def load_idmap(path: Path | None) -> dict[str, set[str]]:
                      for c in re.findall(r"<t[hd][^>]*>(.*?)</t[hd]>", row, re.S)]
             if len(cells) >= 3:
                 ids.add(cells[2])
+                if cat == "customfield":
+                    ids.add(f"customfield_{cells[2]}")
         out[cat] = ids
     return out
 
@@ -166,7 +172,10 @@ def entity_items(cat: str, scan: dict[str, Any], wave2: dict[str, set[str]]) -> 
 def cells_for(row: str, scan: dict[str, Any], wave2: dict[str, set[str]], report: dict[str, Any]) -> tuple[str, str]:
     """(건수 칸 html, 상세 목록 칸 html)."""
     cat, extra = ROWS[row]
-    if cat is None:  # Custom Field
+    cats = scan.get("categories") or {}
+    if cat == "priorityscheme" and cat not in cats:  # 예전 스캔: Priority 이름 결과로 대신
+        cat = FALLBACK[cat]
+    if cat == "customfield" and cat not in cats:  # 예전 스캔: 리포트로 대신
         cf, un = report.get("cf"), report.get("cf_unsupported")
         if not cf and not un:
             return "<p>-</p>", "<p>Post-migration 리포트가 없어 채우지 못함 (--report)</p>"
@@ -186,7 +195,7 @@ def cells_for(row: str, scan: dict[str, Any], wave2: dict[str, set[str]], report
     if linked is not None:
         count += f"<p>(Wave2 매핑 {linked})</p>"
     body = []
-    if row == "Priority Scheme":
+    if row == "Priority Scheme" and cat == "priority":
         body.append("<p>Priority Scheme 은 스캔 대상이 아님 — 우선순위(Priority) 이름 접미사 결과</p>")
     body.append(f"<ul>{''.join(items)}</ul>" if items else "<p>(migrated) 접미사 없음</p>")
     if c.get("total") is not None:
@@ -254,15 +263,16 @@ def names_html(names: list[str]) -> str:
 def wave_cells(row: str, scan: dict[str, Any], wave2: dict[str, set[str]], report: dict[str, Any], since: str,
                exclude_names: set[str], stats: dict[str, Any]) -> tuple[str, str]:
     cat, _ = ROWS[row]
-    if cat is None:  # Custom Field — 접미사 스캔에 없음
+    cats = scan.get("categories") or {}
+    if cat == "customfield" and cat not in cats:  # 예전 스캔 — Custom Field 유형 없음
         cf = report.get("cf")
-        info = (f"<p>(migrated) 필드 목록은 이번 스캔 대상이 아님 — 확인 필요"
+        info = (f"<p>(migrated) 필드 목록은 이번 스캔 대상이 아님 — 확인 필요 (migrated_suffix_scan --only customfield)"
                 + (f" · 참고: Post-migration 리포트 커스텀 필드 {esc(cf['Number in migration'])}개 중 "
                    f"미이관 {esc(cf['Not migrated'])}개" if cf else "") + "</p>")
         stats["unknown"].append(row)
         return "<p>-</p>", info
-    if row == "Priority Scheme":  # 스캔은 Priority 이름 기준
-        items, guessed = wave_entities(cat, scan, wave2, since, exclude_names)
+    if cat == "priorityscheme" and cat not in cats:  # 예전 스캔 — Priority 이름 기준만 있음
+        items, guessed = wave_entities(FALLBACK[cat], scan, wave2, since, exclude_names)
         stats["unknown"].append(row)
         ref = (" · 참고: 같은 기간 Priority 이름 접미사 " + ", ".join(esc(e["name"]) for e in items)) if items else ""
         return "<p>-</p>", f"<p>Priority Scheme 은 이번 스캔 대상이 아님 — 확인 필요{ref}</p>"
