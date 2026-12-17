@@ -25,7 +25,7 @@
    ```
 3. **테스트 환경에서 수신 및 실행**:
    - 테스트 환경에서 전달된 파일을 다운로드/복사(`download.py` 등)한 후 실행 및 검증을 진행합니다.
-   - 받는 쪽: `python main.py sync` (처음 설치만 `python hmg_repo.zip --dest <폴더>`).
+   - 받는 쪽: `python main.py sync` 또는 `python apps/transfer/download.py` — 둘 다 받은 파일을 저장소 제자리에 넣습니다 (처음 설치만 `python hmg_repo.zip --dest <폴더>`).
    - 테스트 결과 피드백에 따라 본 환경에서 코드를 추가 수정합니다.
 
 ---

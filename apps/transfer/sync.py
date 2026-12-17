@@ -10,22 +10,17 @@
   * env · auth.py · output/ · local/ · input/ 은 덮어쓰거나 지우지 않습니다.
   * 바뀌거나 지워지는 파일은 local/backup_repo/<시각>.zip 에 먼저 백업합니다.
   * 적용 기록: local/sync_log.jsonl, 받은 zip 은 local/sync_inbox/applied/ 로 옮깁니다.
-  * 이름 패턴이 다른 첨부(예전 send_file 로 보낸 파일)는 목록만 보여 줍니다 → download.py 로 받기.
+  * 묶음이 아닌 첨부(send_file 로 보낸 파일)는 목록만 보여 줍니다 → download.py 로 받기 (경로가 있으면 제자리에).
 """
 
 from __future__ import annotations
 
 import argparse
-import base64
 import json
 import platform
 import re
-import shutil
-import ssl
 import subprocess
 import sys
-import urllib.parse
-import urllib.request
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -41,51 +36,7 @@ LOG = ROOT / "local" / "sync_log.jsonl"
 PACKAGE_RE = re.compile(r"^(sync_[\w\-]+|hmg_repo)\.zip$")
 
 
-class Page:
-    """Confluence 전송 페이지 첨부 목록·받기·삭제 (표준 라이브러리만)."""
-
-    def __init__(self, domain: str, email: str, token: str, page_id: str):
-        self.base = f"https://{domain.replace('https://', '').rstrip('/')}"
-        self.page_id = page_id
-        auth = base64.b64encode(f"{email}:{token}".encode()).decode()
-        self.headers = {"Authorization": f"Basic {auth}", "Accept": "application/json",
-                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
-        self.ctx = ssl._create_unverified_context()
-
-    def _open(self, url: str, method: str = "GET"):
-        headers = dict(self.headers)
-        if method != "GET":
-            headers["X-Atlassian-Token"] = "nocheck"
-        req = urllib.request.Request(url, headers=headers, method=method)
-        return urllib.request.urlopen(req, context=self.ctx, timeout=120)
-
-    def attachments(self) -> list[dict[str, Any]]:
-        out: list[dict[str, Any]] = []
-        url = f"{self.base}/wiki/api/v2/pages/{self.page_id}/attachments?limit=250"
-        while url:
-            with self._open(url) as res:
-                data = json.loads(res.read().decode("utf-8"))
-            out += data.get("results", [])
-            nxt = (data.get("_links") or {}).get("next")
-            url = urllib.parse.urljoin(self.base, nxt) if nxt else None
-        return out
-
-    def download(self, att: dict[str, Any], path: Path) -> Path:
-        link = att.get("downloadLink") or ""
-        url = self.base + (link if link.startswith("/wiki") else "/wiki" + link)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with self._open(url) as res, open(path, "wb") as fh:
-            shutil.copyfileobj(res, fh)
-        return path
-
-    def delete(self, att: dict[str, Any]) -> None:
-        with self._open(f"{self.base}/wiki/rest/api/content/{att['id']}", method="DELETE"):
-            pass
-
-
-def page_from_env(page_id: str | None) -> Page:
-    import download as dl  # noqa: E402  (import 시 env 를 읽고, 없으면 접속 정보를 물어봄)
-    return Page(dl.DOMAIN, dl.EMAIL, dl.API_TOKEN, page_id or dl.DEFAULT_PAGE_ID)
+from download import Page, page_from_env  # noqa: E402  (전송 페이지 클라이언트는 download.py 와 공용)
 
 
 def read_meta(path: Path) -> dict[str, Any]:
@@ -166,7 +117,7 @@ def main(argv: Sequence[str] | None = None, page: Page | None = None) -> int:
         others = [a.get("title") for a in atts if not PACKAGE_RE.match(a.get("title") or "")]
         print(f"페이지 {page.page_id}: 묶음 {len(pkgs)}개" + (f", 그 밖의 첨부 {len(others)}개" if others else ""))
         for t in others[:20]:
-            print(f"   · {t}  (sync 대상 아님 — download.py 로 받기)")
+            print(f"   · {t}  (묶음 아님 — download.py 로 받기)")
         for a in pkgs:
             dest_zip = INBOX / a["title"]
             try:

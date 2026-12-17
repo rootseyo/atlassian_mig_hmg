@@ -15,7 +15,7 @@ MENU = [
     ("저장소 통째로 묶기 (zip, --send 로 바로 보내기)", "pack_repo.py"),
     ("저장소 zip 풀기/업데이트 (운영환경, --download 로 받아서 적용)", "unpack_repo.py"),
     ("파일 보내기 (페이지에 첨부)  예) 추가 인자: apps/jeditor/convert_adf.py", "send_file.py"),
-    ("파일 받기 (첨부 다운로드)", "download.py"),
+    ("파일 받기 — 제자리에 넣기 (묶음은 sync, send_file 파일은 경로대로)", "download.py"),
     ("텍스트 보내기 (댓글)", "send_text.py"),
     ("텍스트 받기 (댓글 출력 후 삭제)", "receive_text.py"),
     ("댓글 조회·삭제", "cat_comments.py"),

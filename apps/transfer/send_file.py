@@ -42,7 +42,7 @@ if not API_TOKEN:
 DEFAULT_PAGE_ID = "24460984448"  # 기본 Confluence 페이지 ID
 # =================================================
 
-def create_multipart_formdata(file_path):
+def create_multipart_formdata(file_path, comment="Uploaded via send_file.py script"):
     """
     내장 라이브러리만을 사용하여 Confluence API용 multipart/form-data 바디를 직접 구성합니다.
     """
@@ -70,7 +70,7 @@ def create_multipart_formdata(file_path):
     body.append(f"--{boundary}".encode("utf-8"))
     body.append('Content-Disposition: form-data; name="comment"'.encode("utf-8"))
     body.append(b"")
-    body.append("Uploaded via send_file.py script".encode("utf-8"))
+    body.append(comment.encode("utf-8"))
     
     # 3. 종료 경계선 추가
     body.append(f"--{boundary}--".encode("utf-8"))
@@ -80,6 +80,19 @@ def create_multipart_formdata(file_path):
     content_type = f"multipart/form-data; boundary={boundary}"
     
     return payload, content_type
+
+def attachment_comment(file_path):
+    """첨부 설명: 저장소 안 파일이면 repo-path=<경로> 를 적어 받는 쪽 download.py 가 제자리에 넣게 함."""
+    import platform
+    import urllib.parse
+    from pathlib import Path
+    note = ["send_file.py", f"origin={platform.node()}"]
+    p = Path(file_path).resolve()
+    root = next((q for q in p.parents if (q / "env.py").is_file() and (q / "main.py").is_file()), None)
+    if root is not None:
+        note.append("repo-path=" + urllib.parse.quote(p.relative_to(root).as_posix(), safe="/._-"))
+    return " | ".join(note)
+
 
 def upload_file_to_confluence(file_path, page_id):
     if not os.path.exists(file_path):
@@ -133,7 +146,7 @@ def upload_file_to_confluence(file_path, page_id):
     url = f"https://{DOMAIN}/wiki/rest/api/content/{page_id}/child/attachment"
 
     # 3. Multipart 데이터 본문 생성
-    payload, content_type = create_multipart_formdata(file_path)
+    payload, content_type = create_multipart_formdata(file_path, attachment_comment(file_path))
     
     headers_post = {
         "Authorization": f"Basic {auth_encoded}",
@@ -205,5 +218,11 @@ if __name__ == "__main__":
     if len(target_files) >= 2 and target_files[-1].isdigit() and not os.path.exists(target_files[-1]):
         target_page = target_files.pop()
 
+    names = [os.path.basename(f) for f in target_files]
+    dups = sorted({n for n in names if names.count(n) > 1})
+    if dups:
+        print(f"[중단] 첨부 이름이 같은 파일이 있습니다: {', '.join(dups)} — 페이지에서 서로 덮어씁니다.")
+        print("       경로가 다른 같은 이름 파일은 python main.py send <경로...> 로 보내 주세요.")
+        sys.exit(2)
     for fpath in target_files:
         upload_file_to_confluence(fpath, target_page)

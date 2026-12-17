@@ -89,7 +89,8 @@ python main.py sync                           # 받기 → 확인 → 적용 →
 * env·auth.py·output/·local/·input/ 은 보내지도, 덮어쓰지도 않습니다. 토큰처럼 보이는 문자열이 있으면 send 가 멈춥니다.
 * 보낸 순서대로 적용, 자기가 보낸 묶음은 건너뜀, 바뀌거나 지워지는 파일은 `local/backup_repo/`에 백업, 기록은 `local/sync_log.jsonl`.
 * 처음 설치(운영에 아직 아무것도 없을 때): `pack_repo.py --send` → 페이지에서 `hmg_repo.zip` 받기 → `python hmg_repo.zip --dest <폴더>`.
-* 이름 패턴이 다른 첨부(예전 `send_file`)는 sync 가 목록만 보여 줍니다 → `download.py`로 받기.
+* `python apps/transfer/download.py` 도 같은 방식입니다: 묶음은 sync 로, `send_file`로 보낸 파일은 첨부 설명의 `repo-path` 대로 제자리에,
+  경로 정보가 없는 예전 첨부만 지금 폴더에 저장합니다 (`--dry-run` 미리보기, `--keep` 첨부 남김).
 
 ### 예전 작업 폴더에서 옮겨 올 때 (운영/테스트 환경)
 앱마다 흩어져 있던 `env`, `.env`, `auth.py`와 루트의 예전 이름 `env`를 루트 `.env` 하나로 합칩니다. 키는 버리거나 이름을 바꾸지 않고,
