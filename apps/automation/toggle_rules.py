@@ -118,8 +118,17 @@ def classify(rules: list[dict[str, Any]], target_ids: dict[str, str], include_mi
     return out
 
 
-def keys_of(rule: dict[str, Any], id_to_key: dict[str, str]) -> list[str]:
-    return sorted(id_to_key.get(i, f"#{i}") for i in (rule_project_ids(rule) or set()))
+ALL_KEYS: dict[str, str] = {}  # 사이트 전체 {project_id: key} — 화면·파일에는 ID 대신 key 를 보여 주기 위함
+
+
+def key_of(pid: Any) -> str:
+    """프로젝트 ID → key (모르면 '?<ID>' — 삭제됐거나 권한 밖 프로젝트)."""
+    return ALL_KEYS.get(str(pid)) or f"?{pid}"
+
+
+def keys_of(rule: dict[str, Any], id_to_key: dict[str, str] | None = None) -> list[str]:
+    ids = rule_project_ids(rule) or set()
+    return sorted((id_to_key or {}).get(i) or key_of(i) for i in ids)
 
 
 def _rule_list(data: Any) -> list[dict[str, Any]]:
@@ -149,7 +158,7 @@ def collect_rules(session: Any, base: str, project_ids: Sequence[str], mode: str
     for i, pid in enumerate(sorted(set(project_ids), key=lambda x: int(x) if str(x).isdigit() else 0), 1):
         resp = request(session, "GET", base + PROJECT_RULE_API.format(pid=pid), timeout=timeout)
         if not resp.ok:
-            info["errors"].append(f"{pid}: HTTP {resp.status_code}")
+            info["errors"].append(f"{key_of(pid)}: HTTP {resp.status_code}")
             continue
         for r in _rule_list(resp.json()):
             rid = str(r.get("id"))
@@ -158,7 +167,7 @@ def collect_rules(session: Any, base: str, project_ids: Sequence[str], mode: str
             found_in.setdefault(rid, set()).add(str(pid))
             extra.setdefault(rid, dict(r))
         if i % 50 == 0:
-            log(f"  프로젝트별 조회 {i}/{len(set(project_ids))}")
+            log(f"  프로젝트별 조회 {i}/{len(set(project_ids))} ({key_of(pid)})")
     for rid, r in extra.items():
         if rule_project_ids(r) is None and not (r.get("ruleScope") or {}).get("resources"):
             r["projects"] = [{"projectId": p} for p in sorted(found_in[rid])]
@@ -192,7 +201,10 @@ def project_ids(session: Any, base: str, keys: list[str]) -> tuple[dict[str, str
     resp = request(session, "GET", f"{base}/rest/api/2/project")
     if not resp.ok:
         raise SystemExit(f"[오류] 프로젝트 목록 조회 실패 HTTP {resp.status_code}: {resp.text[:200]}")
-    by_key = {p["key"].upper(): str(p["id"]) for p in resp.json()}
+    projects = resp.json()
+    ALL_KEYS.clear()
+    ALL_KEYS.update({str(p["id"]): p["key"].upper() for p in projects})
+    by_key = {p["key"].upper(): str(p["id"]) for p in projects}
     found = {by_key[k.upper()]: k.upper() for k in keys if k.upper() in by_key}
     missing = [k for k in keys if k.upper() not in by_key]
     return found, missing
@@ -207,11 +219,14 @@ class Toggler:
         self.method = method  # auto | state | full
 
     def set_state(self, rule_id: Any, value: str, project_id: str | None = None) -> tuple[bool, str, int | None]:
+        before = self.method
         ok, how, status = self._set(f"{self.base}{RULE_API}/{rule_id}", value)
         if not ok and status == 404 and project_id:
-            log(f"  [{rule_id}] 관리자 경로 404 → 프로젝트 경로(project/{project_id})로 재시도")
+            self.method = before  # 관리자 경로 404 는 '룰이 거기 없음'일 수 있으니 방식 전환을 되돌림
+            label = key_of(project_id)
+            log(f"  [{rule_id}] 관리자 경로 404 → 프로젝트 경로({label})로 재시도")
             ok2, how2, status2 = self._set(f"{self.base}{PROJECT_RULE_API.format(pid=project_id)}/{rule_id}", value)
-            return (ok2, f"project/{project_id}:{how2}", status2) if ok2 else (False, f"{how} / project {how2}", status2)
+            return (ok2, f"project/{label}:{how2}", status2) if ok2 else (False, f"{how} / project {label} {how2}", status2)
         return ok, how, status
 
     def _set(self, url: str, value: str) -> tuple[bool, str, int | None]:
@@ -397,7 +412,9 @@ def _entry(r: dict[str, Any], id_to_key: dict[str, str], base: str) -> dict[str,
     pids = sorted(rule_project_ids(r) or [])
     return {"id": r.get("id"), "name": r.get("name"), "projects": keys_of(r, id_to_key),
             "project_ids": pids, "state_before": r.get("state"), "url": rule_url(base, r.get("id")),
-            "found_via": ("project:" + ",".join(r["_found_in_projects"])) if r.get("_found_in_projects") else "global",
+            "found_via": ("project:" + ",".join(key_of(x) for x in r["_found_in_projects"]))
+                         if r.get("_found_in_projects") else "global",
+            "found_in_project_ids": list(r.get("_found_in_projects") or []),
             "scope_inferred": bool(r.get("_scope_inferred")),
             "rule": {k: v for k, v in r.items() if not k.startswith("_")}}
 
@@ -430,7 +447,8 @@ def cmd_off(args: argparse.Namespace, interactive: bool) -> int:
     data["debug_extra"] = {
         "collect": collect, "counts": counts, "missing_project_keys": missing,
         "excluded_samples": {k: [{"id": r.get("id"), "name": r.get("name"), "projects": keys_of(r, id_to_key),
-                                  "found_via": r.get("_found_in_projects") or "global"} for r in c[k][:30]]
+                                  "found_via": [key_of(x) for x in r.get("_found_in_projects") or []] or "global"}
+                                 for r in c[k][:30]]
                              for k in ("mixed", "inferred", "already_disabled")},
     }
 
@@ -477,11 +495,21 @@ def cmd_off(args: argparse.Namespace, interactive: bool) -> int:
     return 0 if not fail else 3
 
 
+def _found_project_ids(entries: list[dict[str, Any]]) -> list[str]:
+    """프로젝트별 목록에서 찾았던 룰의 프로젝트 ID (예전 스냅샷은 found_via 의 숫자에서)."""
+    out: set[str] = set()
+    for e in entries:
+        if e.get("found_in_project_ids"):
+            out.update(str(x) for x in e["found_in_project_ids"])
+        elif str(e.get("found_via", "")).startswith("project:"):
+            out.update(x for x in e["found_via"].split(":", 1)[1].split(",") if x.isdigit())
+    return sorted(out)
+
+
 def verify(session: Any, base: str, entries: list[dict[str, Any]], expect: str, field: str,
            args: argparse.Namespace) -> None:
     """룰 목록을 다시 읽어 실제 상태 확인 (프로젝트별 조회가 필요했던 룰은 그 프로젝트 목록도 봄)."""
-    pids = sorted({p for e in entries if str(e.get("found_via", "")).startswith("project:")
-                   for p in e["found_via"].split(":", 1)[1].split(",")})
+    pids = _found_project_ids(entries)
     try:
         rules, _ = collect_rules(session, base, pids, "always" if pids else "never", args.timeout)
     except SystemExit as exc:
@@ -515,8 +543,15 @@ def cmd_restore(args: argparse.Namespace, interactive: bool) -> int:
     for e in data["entries"]:
         e.setdefault("url", rule_url(base, e["id"]))  # 예전 스냅샷에도 주소 채움
         e.setdefault("project_ids", sorted(rule_project_ids(e.get("rule") or {}) or []))
-    pids = sorted({p for e in data["entries"] if str(e.get("found_via", "")).startswith("project:")
-                   for p in e["found_via"].split(":", 1)[1].split(",")})
+    try:  # 화면·로그에 프로젝트 ID 대신 key 를 쓰기 위해 사이트 프로젝트 목록을 읽음
+        project_ids(session, base, [])
+    except SystemExit as exc:
+        log(f"  프로젝트 목록 조회 실패 (key 대신 ID 로 표시): {exc}")
+    pids = _found_project_ids(data["entries"])
+    if ALL_KEYS:  # 예전 스냅샷의 '#ID' 표시도 key 로
+        for e in data["entries"]:
+            if e.get("rule") and rule_project_ids(e["rule"]):
+                e["projects"] = keys_of(e["rule"])
     rules, collect = collect_rules(session, base, pids, "always" if pids else "auto", args.timeout)
     current = {str(r.get("id")): r for r in rules}
     todo, skip = [], []

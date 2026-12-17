@@ -222,14 +222,17 @@ def test_per_project_fallback_inferred_and_debug_files(pfake, capsys):
     assert dbg["http_calls"] >= 4 and any("GLOBAL/rule" in line or "전체 목록" in line for line in dbg["log"])
     assert prev.with_suffix(".log").read_text(encoding="utf-8").count("/rest/cb-automation") >= 3
     rows = list(csv.DictReader(prev.with_suffix(".csv").open(encoding="utf-8-sig")))
-    assert {r["rule_id"]: r["found_via"] for r in rows} == {"1": "project:100", "2": "project:100,200"}
+    assert {r["rule_id"]: r["found_via"] for r in rows} == {"1": "project:A", "2": "project:A,B"}
+    assert {r["rule_id"]: r["projects"] for r in rows} == {"1": "A", "2": "A B"}
+    log_text = prev.with_suffix(".log").read_text(encoding="utf-8")
+    assert "범위 추정" in out and "(보인 프로젝트: B)" in out
 
     # 포함해서 실제로 끄기: 관리자 경로 404 → 프로젝트 경로로 성공, 기록 남음
     snap = tmp / "snap" / "p.json"
     assert tr.main(["off", "--projects-file", str(pf), "--include-inferred", "--apply", "--snapshot", str(snap)]) == 0
     data = json.loads(snap.read_text(encoding="utf-8"))
     assert {e["id"]: e["off_result"] for e in data["entries"]} == {1: "DISABLED", 2: "DISABLED", 7: "DISABLED"}
-    assert all(e["off_method"].startswith("project/") for e in data["entries"])
+    assert {e["off_method"] for e in data["entries"]} == {"project/A:state", "project/B:state"}
     assert {e["id"]: e["scope_inferred"] for e in data["entries"]} == {1: False, 2: False, 7: True}
     assert data["debug"]["result"] == {"ok": 3, "fail": 0}
     assert data["debug"]["http_failures"] and data["debug"]["http_failures"][0]["status"] == 404
@@ -248,3 +251,10 @@ def test_restore_refuses_preview(fake):
     prev = next((tmp / "snap").glob("*_preview.json"))
     with pytest.raises(SystemExit):
         tr.main(["restore", "--snapshot", str(prev), "--apply"])
+
+
+def test_mixed_rule_shows_outside_project_key(fake, capsys):
+    site, pf, tmp = fake
+    assert tr.main(["off", "--projects-file", str(pf)]) == 0
+    out = capsys.readouterr().out
+    assert "섞임 [3] A+Z mixed  (A, Z)" in out and "#900" not in out and "?900" not in out
