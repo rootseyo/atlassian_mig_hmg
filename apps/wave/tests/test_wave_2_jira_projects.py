@@ -27,7 +27,7 @@ def test_parse():
         ("2026-12-17", "include", ["DDD", "NEW"])]
 
 
-def test_analyze_default_keeps_list():
+def test_analyze_ignore_history_keeps_list():
     a = w.analyze(PAGE, apply_history=False)
     assert a["keys"] == ["AAA", "BBB", "CCC", "EEE"] and a["duplicates"] == ["AAA"]
     assert a["excluded_but_listed"] == ["BBB", "CCC"]
@@ -47,10 +47,18 @@ def test_main_writes_projects(tmp_path, capsys):
     assert w.main(["--projects-file", str(pf), "--dry-run"], storage=PAGE) == 0
     assert pf.read_text() == "AAA\nZZZ\n"
     out = capsys.readouterr().out
-    assert "- ZZZ" in out and "+ BBB" in out and "제목의 개수(5)와 실제 키 개수(4)" in out
-    assert w.main(["--projects-file", str(pf)], storage=PAGE) == 0
+    assert "- ZZZ" in out and "+ NEW" in out and "+ BBB" not in out and "제목의 개수(5)와 실제 키 개수(4)" in out
+    assert w.main(["--projects-file", str(pf)], storage=PAGE) == 0  # 기본 = History 반영
+    assert pf.read_text().split() == ["AAA", "EEE", "DDD", "NEW"]
+    assert (tmp_path / "out" / "wave2_jira_keys_comma.txt").read_text().strip() == "AAA, EEE, DDD, NEW"
+    assert w.main(["--projects-file", str(pf), "--ignore-history"], storage=PAGE) == 0
     assert pf.read_text().split() == ["AAA", "BBB", "CCC", "EEE"]
-    assert (tmp_path / "out" / "wave2_jira_keys_comma.txt").read_text().strip() == "AAA, BBB, CCC, EEE"
+
+
+def test_history_matches(capsys):
+    page = PAGE.replace("AAA\nBBB\nCCC\nAAA\nbad key\nEEE", "AAA\nEEE\nDDD\nNEW").replace("Keys 5", "Keys 4")
+    a = w.analyze(page, apply_history=True)
+    assert not a["excluded_but_listed"] and not a["included_but_missing"] and a["final"] == a["keys"]
 
 
 def test_no_code_block(tmp_path):

@@ -8,8 +8,9 @@
 
 하는 일
   1. 코드 블록에서 키를 읽고 검사합니다 (키 형식, 중복, 제목의 개수 N 과 실제 개수).
-  2. History 에 '제외'로 적혔는데 목록에 남아 있는 키 / '추가'로 적혔는데 없는 키를 경고합니다.
-     --apply-history 를 주면 History 대로 빼고 더해서 씁니다.
+  2. 항상 History 와 대조합니다. '제외'로 적혔는데 목록에 남아 있는 키는 빼고, '추가'로 적혔는데
+     목록에 없는 키는 더해서 씁니다 (같은 키는 날짜가 늦은 기록이 이김). 불일치는 경고로 보여 줍니다.
+     History 를 무시하려면 --ignore-history (권장 안 함).
   3. 지금 data/projects.txt 와 비교해 추가·삭제된 키를 보여 주고 파일을 갱신합니다 (--dry-run 이면 안 씀).
   4. output/ 에 줄바꿈·쉼표 형식 목록을 저장합니다.
   5. --comment 를 주면 페이지에 쉼표 형식 댓글을 답니다. 이 스크립트가 예전에 단 댓글만 지우고 다시 답니다.
@@ -184,7 +185,12 @@ def report(a: dict[str, Any], current: list[str], projects_file: Path) -> tuple[
     if a["included_but_missing"]:
         print(f"  ⚠ History 에서 추가됐는데 Keys 목록에 없음: {', '.join(a['included_but_missing'])}")
     if a["excluded_but_listed"] or a["included_but_missing"]:
-        print("    → 기본은 Keys 목록을 그대로 씁니다. History 대로 반영하려면 --apply-history")
+        if a["final"] == a["keys"]:
+            print("    → --ignore-history: Keys 목록을 그대로 씁니다.")
+        else:
+            print("    → History 대로 반영합니다. 페이지의 Keys 코드 블록도 맞춰 고쳐 두세요.")
+    elif a["history"]:
+        print("  ✔ History 와 Keys 목록이 일치합니다.")
 
     added, removed = diff(current, a["final"])
     print(f"\n{projects_file.relative_to(env.ROOT) if projects_file.is_relative_to(env.ROOT) else projects_file}: "
@@ -203,7 +209,7 @@ def main(argv: Sequence[str] | None = None, storage: str | None = None) -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--page-id", default=PAGE_ID, help=f"원본 페이지 ID (기본 {PAGE_ID})")
     ap.add_argument("--projects-file", type=Path, default=env.PROJECTS_FILE)
-    ap.add_argument("--apply-history", action="store_true", help="History 의 제외/추가를 목록에 반영")
+    ap.add_argument("--ignore-history", action="store_true", help="History 를 반영하지 않고 Keys 목록 그대로 (권장 안 함)")
     ap.add_argument("--comment", action="store_true", help="페이지에 쉼표 형식 댓글 달기 (이 스크립트의 이전 댓글만 교체)")
     ap.add_argument("--dry-run", action="store_true", help="비교만 하고 파일·댓글을 바꾸지 않음")
     args = ap.parse_args(argv)
@@ -221,14 +227,10 @@ def main(argv: Sequence[str] | None = None, storage: str | None = None) -> int:
         print(f"  '{title}' (버전 {version})")
 
     try:
-        a = analyze(storage, args.apply_history)
+        a = analyze(storage, not args.ignore_history)
     except ValueError as exc:
         print(f"[오류] {exc}")
         return 2
-    if interactive and (a["excluded_but_listed"] or a["included_but_missing"]):
-        report(a, env.read_list(args.projects_file), args.projects_file)
-        args.apply_history = confirm("History 의 제외/추가를 반영할까요? (아니오 = Keys 목록 그대로)", default=False)
-        a = analyze(storage, args.apply_history)
     current = env.read_list(args.projects_file)
     added, removed = report(a, current, args.projects_file)
     if not a["final"]:
@@ -260,7 +262,7 @@ def main(argv: Sequence[str] | None = None, storage: str | None = None) -> int:
             return 3
 
     if interactive:
-        opts = [("--apply-history", None)] if args.apply_history else []
+        opts = [("--ignore-history", None)] if args.ignore_history else []
         opts += [("--comment", None)] if args.comment else []
         print("\n다음에는 이 명령으로 바로 실행할 수 있습니다:")
         print("  " + command_line("apps/wave/wave_2_jira_projects.py", opts))
