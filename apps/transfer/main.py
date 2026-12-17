@@ -10,6 +10,8 @@ from common.cli import run_app  # noqa: E402
 # (메뉴 이름, 스크립트 경로[, 기본 인자 목록]) — 순서 = 화면에 보이는 순서
 # 파일 경로는 저장소 루트 기준으로 받습니다 (예: apps/jeditor/convert_adf.py)
 MENU = [
+    ("저장소 통째로 묶기 (zip, --send 로 바로 보내기)", "pack_repo.py"),
+    ("저장소 zip 풀기/업데이트 (운영환경, --download 로 받아서 적용)", "unpack_repo.py"),
     ("파일 보내기 (페이지에 첨부)  예) 추가 인자: apps/jeditor/convert_adf.py", "send_file.py"),
     ("파일 받기 (첨부 다운로드)", "download.py"),
     ("텍스트 보내기 (댓글)", "send_text.py"),

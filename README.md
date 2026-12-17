@@ -74,6 +74,16 @@ env.read_list(env.PROJECTS_FILE)                                # data/projects.
 sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "env.py").is_file())))
 ```
 
+### 저장소 통째로 옮기기 (로컬 → 운영/테스트 환경)
+```bash
+# 로컬: git 추적 파일 + 새 파일만 묶음 (env·auth.py·output·local 제외, 토큰 보이면 중단) → 페이지 첨부
+python apps/transfer/pack_repo.py --send
+# 운영 - 처음: 페이지에서 hmg_repo.zip 을 내려받아 zip 을 그대로 실행
+python hmg_repo.zip --dest D:\atlassian_mig_hmg
+# 운영 - 이후: 받기 + 적용 (env·output·local 유지, 바뀐 파일은 local/backup_repo/ 에 백업)
+python apps/transfer/unpack_repo.py --download        # --dry-run 미리보기, --prune 없어진 파일 삭제
+```
+
 ### 예전 작업 폴더에서 옮겨 올 때 (운영/테스트 환경)
 앱마다 흩어져 있던 `env`, `.env`, `auth.py`를 루트 `env` 하나로 합칩니다. 키는 버리거나 이름을 바꾸지 않고,
 기존 루트 `env`는 `env.<시각>.bak`로 백업합니다. 기본은 미리보기이고, 화면에는 비밀 값을 가려서 보여 줍니다.

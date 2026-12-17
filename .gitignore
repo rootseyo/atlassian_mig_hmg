@@ -110,3 +110,7 @@ ehthumbs.db
 
 # 검증 입력 파일 (JCMA 리포트, ID 매핑 - 고객 데이터)
 apps/verification/input/
+
+# 운영환경에 풀린 저장소 버전 기록 (unpack_repo)
+REPO_MANIFEST.json
+*.unpack_tmp
