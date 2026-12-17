@@ -63,3 +63,61 @@ def test_history_matches(capsys):
 
 def test_no_code_block(tmp_path):
     assert w.main(["--projects-file", str(tmp_path / "p.txt"), "--dry-run"], storage="<h3>Keys 1</h3><p>x</p>") == 2
+
+
+def test_update_storage_sets_count_and_block():
+    new = w.update_storage(PAGE, ["AAA", "EEE", "DDD", "NEW"])
+    count, keys, bad = w.parse_keys_block(new)
+    assert count == 4 and keys == ["AAA", "EEE", "DDD", "NEW"] and not bad
+    assert "<h3>Keys 4</h3>" in new and w.parse_history(new) == w.parse_history(PAGE)   # History 그대로
+    assert new.replace("Keys 4", "Keys 5").split("CDATA[")[0] == PAGE.split("CDATA[")[0]
+    nohead = PAGE.replace("Keys 5", "Keys")
+    assert "<h3>Keys 4</h3>" in w.update_storage(nohead, ["AAA", "EEE", "DDD", "NEW"])
+
+
+def test_main_updates_page_and_count(tmp_path, monkeypatch, capsys):
+    calls = []
+
+    class FakeConf:
+        def __init__(self):
+            pass
+
+        def page_storage(self, pid):
+            return PAGE, "wave 2 Jira project key", 7
+
+        def update_page(self, pid, title, version, storage, message):
+            calls.append((pid, title, version, storage, message))
+            return version + 1
+
+    monkeypatch.setattr(w, "Conf", FakeConf)
+    w.OUTPUT_DIR = tmp_path / "out"
+    pf = tmp_path / "projects.txt"
+    assert w.main(["--projects-file", str(pf), "--dry-run"]) == 0
+    assert calls == [] and "제목 'Keys 5' → 'Keys 4'" in capsys.readouterr().out
+    assert w.main(["--projects-file", str(pf)]) == 0
+    (pid, title, version, storage, message), = calls
+    assert version == 7 and message.endswith("Keys 4") and w.parse_keys_block(storage)[:2] == (4, ["AAA", "EEE", "DDD", "NEW"])
+    assert "버전 7 → 8" in capsys.readouterr().out
+    calls.clear()
+    assert w.main(["--projects-file", str(pf), "--no-page-update"]) == 0 and calls == []
+
+
+def test_page_already_matches_no_update(tmp_path, monkeypatch, capsys):
+    page = PAGE.replace("AAA\nBBB\nCCC\nAAA\nbad key\nEEE", "AAA\nEEE\nDDD\nNEW").replace("Keys 5", "Keys 4")
+    calls = []
+
+    class FakeConf:
+        def __init__(self):
+            pass
+
+        def page_storage(self, pid):
+            return page, "t", 3
+
+        def update_page(self, *a):
+            calls.append(a)
+            return 4
+
+    monkeypatch.setattr(w, "Conf", FakeConf)
+    w.OUTPUT_DIR = tmp_path / "out"
+    assert w.main(["--projects-file", str(tmp_path / "p.txt")]) == 0
+    assert calls == [] and "바꿀 것 없음" in capsys.readouterr().out
