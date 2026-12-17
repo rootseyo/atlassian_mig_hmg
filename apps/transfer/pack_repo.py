@@ -39,7 +39,7 @@ DEFAULT_OUT = ROOT / "local" / "bundle"
 MANIFEST = "REPO_MANIFEST.json"
 
 # .gitignore 가 놓쳐도 절대 넣지 않을 파일
-NEVER = re.compile(r"(^|/)(env|\.env|\.env\..*|auth\.py|.*\.bak|.*\.pem|.*\.key|id_rsa.*)$")
+NEVER = re.compile(r"^debug/|(^|/)(env|\.env|\.env\..*|auth\.py|.*\.bak|.*\.pem|.*\.key|id_rsa.*)$")
 NEVER_OK = re.compile(r"(^|/)(env\.example|\.env\.example)$")
 SECRET_PATTERNS = [
     ("Atlassian API 토큰", re.compile(rb"ATATT[A-Za-z0-9_\-=]{20,}")),

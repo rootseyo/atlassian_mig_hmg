@@ -88,11 +88,34 @@ def credentials() -> dict[str, str]:
             print(f"[download] 설정 파일({src})에 CONF_EMAIL / CONF_API_TOKEN 이 없어 직접 입력을 받습니다.")
         if not email:
             email = input("Confluence 계정 이메일 (CONF_EMAIL): ").strip()
+        asked = not (os.getenv("CONF_EMAIL") or os.getenv("CONFLUENCE_EMAIL")) or \
+            not (os.getenv("CONF_API_TOKEN") or os.getenv("CONFLUENCE_API_TOKEN"))
         if not token:
             import getpass
             token = getpass.getpass("Confluence API 토큰 (CONF_API_TOKEN, 입력 내용은 표시되지 않음): ").strip()
+        if asked and email and token:
+            offer_save({"CONF_EMAIL": email, "CONF_API_TOKEN": token})
         _CREDS.update(EMAIL=email, API_TOKEN=token, DOMAIN=domain)
     return _CREDS
+
+
+def offer_save(values: dict[str, str]) -> None:
+    """직접 입력한 전송 계정을 저장소 설정 파일(env, 없으면 .env)에 저장할지 묻기 — 다음부터 묻지 않게."""
+    os.environ.update({k: v for k, v in values.items() if v})
+    if not sys.stdin.isatty() or "env" not in sys.modules or not hasattr(sys.modules["env"], "save"):
+        return
+    envmod = sys.modules["env"]
+    target = envmod.env_file_path()
+    try:
+        ok = input(f"입력한 계정을 {target} 에 저장할까요? 다음부터 묻지 않습니다 [Y/n]: ").strip().lower()
+    except EOFError:
+        return
+    if ok in ("", "y", "yes", "예", "ㅇ"):
+        current = envmod._parse(target) if target.is_file() else {}
+        for k, v in values.items():
+            if not current.get(k):
+                envmod.save(k, v, target)
+        print(f"저장했습니다: {', '.join(values)} → {target}")
 
 
 def __getattr__(name: str) -> str:  # 예전 코드 호환: download.EMAIL / API_TOKEN / DOMAIN

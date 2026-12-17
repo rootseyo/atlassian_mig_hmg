@@ -114,3 +114,6 @@ apps/verification/input/
 # 운영환경에 풀린 저장소 버전 기록 (unpack_repo)
 REPO_MANIFEST.json
 *.unpack_tmp
+
+# 받는 쪽에서 가져온 디버깅 복사본 (실제 접속 정보 포함 — 절대 올리지 않음)
+/debug/

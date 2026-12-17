@@ -121,10 +121,10 @@ def main() -> int:
     if args.from_local:
         project_keys = read_project_keys(args.projects_file)
     else:
-        email = os.getenv("JIRA_EMAIL")
-        api_token = os.getenv("JIRA_API_TOKEN")
+        email = os.getenv("CONF_EMAIL") or os.getenv("JIRA_EMAIL")
+        api_token = os.getenv("CONF_API_TOKEN") or os.getenv("JIRA_API_TOKEN")
         if not email or not api_token:
-            print("JIRA_EMAIL과 JIRA_API_TOKEN 환경변수가 필요합니다.", file=sys.stderr)
+            print("CONF_EMAIL과 CONF_API_TOKEN(Confluence 계정)이 설정 파일에 필요합니다.", file=sys.stderr)
             print("인증 없이 실행하려면 --from-local 옵션을 사용하세요.", file=sys.stderr)
             return 1
         try:

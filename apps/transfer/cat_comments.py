@@ -56,6 +56,11 @@ def _load_env():
 
 
 _load_env()
+try:  # 계정이 없으면 한 번 묻고 설정 파일에 저장할지 확인 (download.py 와 공용, 다음부터 묻지 않음)
+    import download as _dl
+    _dl.credentials()
+except ImportError:
+    pass
 EMAIL = os.getenv("CONF_EMAIL") or os.getenv("CONFLUENCE_EMAIL")
 API_TOKEN = os.getenv("CONF_API_TOKEN") or os.getenv("CONFLUENCE_API_TOKEN")
 DOMAIN = os.getenv("CONF_DOMAIN") or os.getenv("CONFLUENCE_DOMAIN") or "cloud-osci.atlassian.net"

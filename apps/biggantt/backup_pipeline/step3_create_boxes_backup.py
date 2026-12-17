@@ -85,11 +85,22 @@ async def get_target_and_locator(page, selector, timeout=20000):
             
     return None, None
 
+
+def _cloud_creds():
+    """Jira Cloud 접속 정보: JIRA_CLOUD_URL 등(예전 이름)이 없으면 JIRA_CLOUD_TARGET(OPS/SANDBOX)의 표준 키를 씁니다."""
+    target = (os.getenv("JIRA_CLOUD_TARGET") or "").upper()
+    if not os.getenv("JIRA_CLOUD_URL") and target not in ("OPS", "SANDBOX") and sys.stdin.isatty():
+        target = input("Jira Cloud 대상 (OPS/SANDBOX) [SANDBOX]: ").strip().upper() or "SANDBOX"
+        os.environ["JIRA_CLOUD_TARGET"] = target
+    p = f"JIRA_CLOUD_{target or 'SANDBOX'}"
+    return (os.getenv("JIRA_CLOUD_URL") or os.getenv(f"{p}_URL"),
+            os.getenv("JIRA_CLOUD_API_TOKEN") or os.getenv(f"{p}_API_TOKEN"),
+            os.getenv("JIRA_CLOUD_ADMIN_EMAIL") or os.getenv(f"{p}_ADMIN_EMAIL"))
+
+
 async def get_jira_cloud_account_id(email):
     """Jira Cloud REST API를 통해 이메일로 accountId를 조회합니다."""
-    url = os.getenv("JIRA_CLOUD_URL")
-    token = os.getenv("JIRA_CLOUD_API_TOKEN")
-    admin_email = os.getenv("JIRA_CLOUD_ADMIN_EMAIL")
+    url, token, admin_email = _cloud_creds()
 
     if not all([url, token, admin_email]):
         return None, "Missing Jira Cloud credentials in env."

@@ -31,7 +31,7 @@ sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / 
 import env  # noqa: E402
 from common.cli import command_line, confirm, is_interactive, prompt_menu, prompt_value  # noqa: E402
 
-TARGET = env.DEFAULT_ENV_FILE          # 루트 .env
+TARGET = env.env_file_path()           # 주 설정 파일 (env 가 있으면 env, 없으면 .env)
 EXAMPLE = env.EXAMPLE_FILE             # 루트 .env.example
 LEGACY = env.LEGACY_ENV_FILE           # 예전 이름 루트 env (있으면 가장 먼저 읽음)
 
@@ -380,7 +380,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if interactive:
         opts = [("--source", str(p)) for p in args.source] + [("--apply", None)]
         if legacy:
-            print(f"\n.env 확인이 끝나면 루트의 {LEGACY.name} 파일은 지워도 됩니다 (지우기 전까지 .env 가 우선).")
+            print(f"\n참고: 루트에 {LEGACY.name} 가 있으면 그 파일이 우선입니다 (.env 는 빠진 키만 보충).")
         print("\n다음에는 이 명령으로 바로 실행할 수 있습니다:")
         print("  " + command_line(str(Path(__file__).resolve().relative_to(env.ROOT)), opts))
     return 0
