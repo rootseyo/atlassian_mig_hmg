@@ -63,6 +63,31 @@ Cloud ID는 `cloud`/`destination`/`target`이 들어간 컬럼에서 찾습니�
 * 429·5xx는 `Retry-After` 우선, 없으면 지수 백오프로 최대 6회 재시도. 429를 받으면 모든 스레드가 함께 대기
 * 종료 코드: 0 정상, 3 일부 조회 실패(에러 로그 확인), 2 대상 프로젝트 없음
 
+## 2. Migrated 접미사 스캔 — `migrated_suffix_scan.py`
+
+Confluence "[현황] Migrated 접미사 스캔 결과 — hmg.atlassian.net" 페이지와 같은 형식입니다.
+1번과 달리 **Wave 프로젝트와 상관없이 사이트 전체**를 봅니다.
+
+```bash
+python apps/verification/migrated_suffix_scan.py                    # 대화형
+python apps/verification/migrated_suffix_scan.py --target OPS \
+    --link-url https://hmg-mig-test-sandbox2.atlassian.net            # 표 링크를 다른 사이트로
+python apps/verification/migrated_suffix_scan.py --target OPS --only status,notificationscheme
+```
+
+* 대상 유형 13개: 상태(`/statuses/search`, 팀관리형 포함), 워크플로우, 워크플로우 스킴, 업무 유형, 업무 유형 스킴,
+  화면, 화면 스킴, 업무 유형 화면 스킴, 권한 스킴, 알림 스킴, 이슈 보안 스킴, 우선순위, 보안 레벨
+* 접미사: 이름 끝의 `(migrated)` / `(migrated N)`. `base_name` = 접미사를 뗀 이름
+* `기존동명존재(base_exists)=Y`: 같은 유형에 접미사 없는 동명 객체가 있음(대소문자·공백 무시). 보안 레벨은 같은 스킴 안에서만 비교
+  → 정리 가이드의 **케이스 A(기존 객체로 통합 후 삭제)** 후보
+* `설명 마커(desc_marker)`: 설명에 `(Migrated on ...)` 있음. 이름엔 접미사가 없고 설명에만 마커가 있는 항목은 정리 대상이 아니므로 별도 CSV
+* `--target`: `SANDBOX`/`OPS` = `JIRA_CLOUD_<target>_*`, `AUTH` = `CONF_DOMAIN`/`CONF_EMAIL`/`CONF_API_TOKEN`(예전 auth.py 계정)
+* 링크는 관리자 목록 페이지 URL(항목 이름으로 Ctrl+F). MCAS(`*.mcas.ms`) 링크는 `--no-mcas`로 뺄 수 있음
+
+산출물 (`output/`, git 제외): `<label>_migrated_suffix.json/.csv/.md`, `<label>_migrated_suffix.confluence.html`
+(Confluence storage 형식 — 소스 편집기·REST로 페이지에 넣기용), `<label>_migrated_desc_marker.csv`, `_errors.log`.
+종료 코드: 0 정상, 3 일부 유형 조회 실패(요약표에 "조회 실패"로 표시), 2 전부 실패.
+
 ## 테스트
 ```bash
 pip install pytest
