@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import os
 import sys
 import time
@@ -8,16 +12,15 @@ import html
 import getpass
 import urllib3
 import requests
-from dotenv import load_dotenv
 from datetime import datetime
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 
-def setup_environment_file(filename=os.path.join(REPO_ROOT, "env")):
-    """Load ./env, creating an empty settings file when it does not exist."""
+def setup_environment_file(filename=str(_env.env_file_path())):
+    """Load the repo root .env, creating an empty settings file when it does not exist."""
     if os.path.isfile(filename):
-        load_dotenv(dotenv_path=filename)
+        _env.load_file(filename)
         print(f"Loaded environment variables from '{filename}'.")
         return filename
 
@@ -26,14 +29,14 @@ def setup_environment_file(filename=os.path.join(REPO_ROOT, "env")):
             env_file.write("# Jira / Confluence ID mappings configuration\n")
         os.chmod(filename, 0o600)
         print(f"'{filename}' 파일을 만들었습니다. 선택한 작업에 필요한 설정을 입력받아 추가합니다.")
-        load_dotenv(dotenv_path=filename, override=True)
+        _env.load_file(filename, override=True)
         return filename
     except OSError as error:
         print(f"환경 설정 파일을 만들지 못했습니다: {error}")
         sys.exit(1)
 
 def save_environment_values(filename, values):
-    """Append prompted settings to ./env without exposing secrets in the terminal."""
+    """Append prompted settings to the repo root .env without exposing secrets in the terminal."""
     with open(filename, "a", encoding="utf-8") as env_file:
         for key, value in values.items():
             escaped = value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
@@ -42,14 +45,14 @@ def save_environment_values(filename, values):
         os.chmod(filename, 0o600)
     except OSError:
         pass
-    load_dotenv(dotenv_path=filename, override=True)
+    _env.load_file(filename, override=True)
 
 def ensure_environment_values(required):
-    """Prompt for missing settings and append them to the existing ./env file."""
+    """Prompt for missing settings and append them to the repo root .env file."""
     missing = [(key, label, secret) for key, label, secret in required if not os.getenv(key)]
     if not missing:
         return True
-    print("필요한 설정을 입력받아 ./env에 추가합니다. API Token은 입력 중 표시되지 않습니다.")
+    print("필요한 설정을 입력받아 루트 .env에 추가합니다. API Token은 입력 중 표시되지 않습니다.")
     entered = {}
     try:
         for key, label, secret in missing:
@@ -58,7 +61,7 @@ def ensure_environment_values(required):
             if not entered[key]:
                 raise ValueError(f"{label}은(는) 필수 입력입니다.")
         save_environment_values(ENV_FILE, entered)
-        print("설정을 ./env에 추가했습니다.")
+        print("설정을 루트 .env에 추가했습니다.")
         return True
     except (EOFError, KeyboardInterrupt, ValueError, OSError) as error:
         log(f"Unable to save settings: {error}")

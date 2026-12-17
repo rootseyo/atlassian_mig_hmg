@@ -2,7 +2,7 @@
 
 Jira Data Center에서 Jira Cloud로의 마이그레이션 사전 조사를 위해, Jira Data Center에 설치된 **Exalate**의 Connection / Trigger / Sync Rule을 보안 관점에서 점검하는 안전한 Read-Only 감사 도구입니다. Queue 및 오류 조사는 별도 옵션으로 제공합니다.
 
-프로젝트 루트의 `../env` 설정 파일 및 변수 규칙(`JIRA_DC_OPS_*`, `JIRA_DC_STG_*`, `JIRA_SSL_VERIFY`)을 기본으로 탐색하여 동작합니다.
+저장소 루트의 `.env` 설정 파일 및 변수 규칙(`JIRA_DC_OPS_*`, `JIRA_DC_STG_*`, `JIRA_SSL_VERIFY`)을 기본으로 탐색하여 동작합니다.
 
 ---
 
@@ -72,8 +72,8 @@ Queue API 결과만으로는 어떤 필드가 Jira Cloud로 전송되는지 판�
 3. **DB fallback 조사계획**
    * 설정 endpoint가 없으면 `AO_08F1AF_TRIGGER`, `AO_08F1AF_TRIGGER_CONFIG_DTO`, `AO_08F1AF_INSTANCE`, `AO_08F1AF_RELATION` 등 확인 대상과 읽기 전용 SELECT 예시를 출력
    * DB 연결/변경 작업은 자동 수행하지 않음
-4. **`../env` 완벽 연동 및 타겟 환경 스위칭**
-   * 상위 디렉토리의 `../env` 파일을 자동으로 탐지하여 로드합니다.
+4. **루트 `.env` 완벽 연동 및 타겟 환경 스위칭**
+   * 저장소 루트의 `.env` 파일을 자동으로 로드합니다.
    * `JIRA_DC_OPS` (운영 환경) 및 `JIRA_DC_STG` (스테이징 환경)을 `--target` 옵션으로 간편하게 전환 가능
    * `JIRA_SSL_VERIFY=False` 설정 시 SSL 경고(`InsecureRequestWarning`)를 자동으로 억제
 5. **안전한 운영 환경 Read-Only 보장**
@@ -102,12 +102,11 @@ Queue API 결과만으로는 어떤 필드가 Jira Cloud로 전송되는지 판�
 .
 ├── README.md                           # 프로젝트 설명서 및 가이드
 ├── requirements.txt                    # 의존성 패키지 목록
-├── .env.example                        # 환경 변수 예시 파일
 ├── audit.py                              # CLI 실행 엔트리포인트
 │
 ├── exalate/                            # Exalate 전용 패키지
 │   ├── __init__.py
-│   ├── config.py                       # ../env 설정 로더 및 OPS/STG 타겟 해석기
+│   ├── config.py                       # 루트 .env 설정 로더 및 OPS/STG 타겟 해석기
 │   ├── auth.py                         # 인증 공급자 (BasicAuth, PAT 분리)
 │   ├── client.py                       # Strict Read-Only HTTP 클라이언트 (Retry, Backoff)
 │   ├── collector.py                    # Collector 추상화 (REST 및 향후 DB 수집기)
@@ -126,7 +125,7 @@ Queue API 결과만으로는 어떤 필드가 Jira Cloud로 전송되는지 판�
 ├── tests/                              # pytest 단위/통합 테스트 (27개 테스트)
 │   ├── __init__.py
 │   ├── conftest.py                     # 테스트 fixture 및 mock 정의
-│   ├── test_config.py                  # ../env 설정 및 타겟 파싱 테스트
+│   ├── test_config.py                  # 루트 .env 설정 및 타겟 파싱 테스트
 │   ├── test_client.py                  # HTTP 에러, retry, 인증, 마스킹 테스트
 │   ├── test_monitoring.py              # API 카운트, 페이지네이션 테스트
 │   ├── test_collector_and_exporter.py  # Collector 및 JSON/CSV 익스포터 테스트
@@ -137,9 +136,9 @@ Queue API 결과만으로는 어떤 필드가 Jira Cloud로 전송되는지 판�
 
 ---
 
-## ⚙️ 환경변수 (`../env`) 설정 안내
+## ⚙️ 환경변수 (루트 `.env`) 설정 안내
 
-실행 위치 기준 상위 디렉토리의 `../env` 파일에 정의된 변수를 자동으로 읽어옵니다. 별도의 `.env` 복사 없이 기존 `../env` 파일을 그대로 사용하실 수 있습니다.
+저장소 루트의 `.env` 파일(env.py)에 정의된 변수를 자동으로 읽어옵니다. 앱 폴더에 env 파일을 따로 두지 않습니다.
 
 ### 매핑되는 변수 목록
 
@@ -169,7 +168,7 @@ Queue API 결과만으로는 어떤 필드가 Jira Cloud로 전송되는지 판�
 ## 💻 실행 방법 (CLI)
 
 ### 1. 기본 실행 (설정 보안점검)
-기본적으로 `JIRA_DC_OPS` 설정을 사용하며 `../env` 파일을 자동 로드합니다. Connection/Trigger 설정 REST endpoint가 없으면 DB 조사계획을 리포트합니다.
+기본적으로 `JIRA_DC_OPS` 설정을 사용하며 루트 `.env` 파일을 자동 로드합니다. Connection/Trigger 설정 REST endpoint가 없으면 DB 조사계획을 리포트합니다.
 
 ```bash
 python audit.py
@@ -181,7 +180,7 @@ python audit.py
 python3 exalate_security_evidence.py --target STG
 ```
 
-이 명령은 기본 `../env`에서 `CONF_DC_STG_*`/`STG_CONF_*`, `JIRA_DC_STG_*`, `JIRA_CLOUD_SANDBOX_*`를 읽습니다. 운영 환경은 `--target OPS`를 사용합니다. 실시간 설정 REST 확인이 필요한 경우에는 `--rest-endpoint KIND=URL`을 사용합니다. 인증정보는 환경변수로만 전달하며 모든 HTTP 요청은 GET입니다.
+이 명령은 기본 루트 `.env`에서 `CONF_DC_STG_*`/`STG_CONF_*`, `JIRA_DC_STG_*`, `JIRA_CLOUD_SANDBOX_*`를 읽습니다. 운영 환경은 `--target OPS`를 사용합니다. 실시간 설정 REST 확인이 필요한 경우에는 `--rest-endpoint KIND=URL`을 사용합니다. 인증정보는 환경변수로만 전달하며 모든 HTTP 요청은 GET입니다.
 
 설정 본문이 없는 경우에는 다음처럼 보안팀/DBA가 redacted snapshot을 제공해야 합니다.
 
@@ -248,7 +247,7 @@ python audit.py --all --debug
 ### 6. 특정 env 파일 지정
 
 ```bash
-python audit.py --env-file ../env --target STG
+python audit.py --env-file ../../.env --target STG
 ```
 
 ---
@@ -261,7 +260,7 @@ python audit.py --env-file ../env --target STG
 ====================================================
 Target Environment : JIRA_DC_OPS
 Jira Base URL      : https://dev-jira.osci.kr
-Config File        : ../env
+Config File        : <repo>/.env
 Authentication     : PersonalAccessToken (Bearer ***)
 SSL Verification   : Disabled
 ----------------------------------------------------
@@ -333,7 +332,7 @@ pytest -v
 ```
 
 총 27개 단위/통합 테스트:
-* `../env` 설정 파일 로드 및 `JIRA_DC_OPS`, `JIRA_DC_STG` 매핑 테스트
+* 루트 `.env` 설정 파일 로드 및 `JIRA_DC_OPS`, `JIRA_DC_STG` 매핑 테스트
 * HTTP 401, 403, 404 예외 처리
 * HTTP 429 및 500 지수 백오프 자동 재시도
 * JSON 파싱 예외 처리

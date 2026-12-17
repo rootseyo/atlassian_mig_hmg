@@ -33,7 +33,7 @@ python apps/automation/toggle_rules.py restore --snapshot output/snapshots/autom
 * 끄는 방식: `PUT .../rule/{id}/state` → 미지원(404/405)이면 룰 전체 GET 후 state만 바꿔 `PUT .../rule/{id}` (`--method`로 고정)
 * 끝나면 전체 룰을 다시 읽어 실제 상태를 확인. 종료 코드 0 정상 / 3 일부 실패
 
-## 필요 환경변수 (`env`)
+## 필요 환경변수 (루트 `.env`)
 - `JIRA_DC_OPS_URL` / `JIRA_DC_STG_URL`
 - 인증(택1, PAT 우선):
   - `JIRA_DC_OPS_TOKEN` (또는 `JIRA_DC_OPS_API_TOKEN`)

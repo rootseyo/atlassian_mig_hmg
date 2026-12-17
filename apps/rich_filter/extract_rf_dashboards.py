@@ -8,6 +8,10 @@
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import argparse
 import csv
@@ -30,31 +34,8 @@ except ImportError:
 
 
 def load_env_file(base_dir: Path, custom_env: str | None = None) -> Path | None:
-    """현재/상위 디렉토리에서 env 또는 .env 파일을 찾아 환경변수를 로드한다."""
-    candidates: list[Path] = []
-    if custom_env:
-        candidates.append(Path(custom_env))
-    else:
-        for parent in (base_dir, base_dir.parent, Path.cwd()):
-            for name in ("env", ".env"):
-                p = parent / name
-                if p not in candidates:
-                    candidates.append(p)
-
-    for env_path in candidates:
-        if not env_path.is_file():
-            continue
-        for line in env_path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            k, v = line.split("=", 1)
-            k = k.strip()
-            v = v.strip().strip('"').strip("'")
-            if k and k not in os.environ:
-                os.environ[k] = v
-        return env_path
-    return None
+    """루트 .env (또는 --env-file 로 준 파일)를 os.environ 에 올립니다 (env.py)."""
+    return _env.load_file(custom_env)
 
 
 def _clean_env(name: str, default: str = "") -> str:
@@ -342,7 +323,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="지정한 Rich Filter ID를 사용하는 Jira Dashboard 목록 추출")
     p.add_argument("--rf-ids", default=None, help="Rich Filter ID 목록 (콤마 또는 공백 구분, 예: 3460,4079,4119)")
     p.add_argument("--rf-file", type=Path, default=None, help="Rich Filter ID가 담긴 텍스트 파일 경로")
-    p.add_argument("--env-file", default=None, help="env 파일 경로 (기본: ./env, ./.env, ../env)")
+    p.add_argument("--env-file", default=None, help="env 파일 경로 (기본: 루트 .env)")
     p.add_argument("--out", type=Path, default=None, help="HTML 리포트 출력 경로 (예: rf_dashboards.html)")
     p.add_argument("--csv", type=Path, default=None, help="CSV 출력 경로 (예: rf_dashboards.csv)")
     return p.parse_args()

@@ -21,7 +21,7 @@ For live read-only endpoint checks, credentials should be supplied through
 environment variables rather than command-line arguments:
     EXALATE_AUDIT_USERNAME / EXALATE_AUDIT_PASSWORD / EXALATE_AUDIT_TOKEN
 
-The default ``--env-file ../env`` mapping is:
+The default ``--env-file`` (repo root .env) mapping is:
     STG: CONF_DC_STG_* or STG_CONF_* -> communication server
          JIRA_DC_STG_* -> Jira Data Center
          JIRA_CLOUD_SANDBOX_* -> Jira Cloud test tenant
@@ -35,6 +35,10 @@ connections, triggers, sync_rules, rest_endpoints.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import argparse
 import base64
@@ -106,7 +110,7 @@ def first_value(values: Dict[str, str], *names: str) -> Optional[str]:
 
 
 def resolve_env_settings(values: Dict[str, str], target: str) -> Dict[str, Any]:
-    """Map the existing ../env naming convention to the audit scope."""
+    """Map the existing .env naming convention to the audit scope."""
     is_ops = target.upper() in {"OPS", "JIRA_DC_OPS"}
     if is_ops:
         conf_names = ("CONF_DC_OPS_URL", "OPS_CONF_URL")
@@ -546,8 +550,8 @@ def parse_endpoint_values(values: Sequence[str]) -> Dict[str, str]:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Collect Exalate communication-server security evidence (read-only).")
-    parser.add_argument("--env-file", type=Path, default=Path("../../env"), help="Environment file (default: ../env).")
-    parser.add_argument("--target", choices=("STG", "OPS"), default=None, help="Environment in ../env (default: STG).")
+    parser.add_argument("--env-file", type=Path, default=None, help="Environment file (default: repo root .env).")
+    parser.add_argument("--target", choices=("STG", "OPS"), default=None, help="Environment in .env (default: STG).")
     parser.add_argument("--input", type=Path, help="Redacted JSON snapshot of communication server / Exalate configuration.")
     parser.add_argument("--output", type=Path, default=None, help="Output JSON report path (default: OUTPUT_DIR/exalate-security-evidence.json).")
     parser.add_argument("--environment", default=None, help="Assessment environment label (default: target name).")
@@ -566,8 +570,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> int:
     args = parse_args()
     try:
-        file_values = load_env_file(args.env_file)
-        # Explicit process variables take precedence over ../env, while the
+        file_values = load_env_file(args.env_file) if args.env_file else dict(_env.file_values())
+        # Explicit process variables take precedence over .env, while the
         # file remains the normal source for the internal execution server.
         env_values = dict(file_values)
         env_values.update(os.environ)

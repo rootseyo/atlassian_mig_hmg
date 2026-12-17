@@ -8,7 +8,7 @@ import ssl
 
 # ================= 변수 설정 구역 =================
 def _load_env():
-    """repo의 env.py가 있으면 사용하고, 없으면 근처 env/.env 파일을 읽습니다 (파일 하나만 복사해 실행해도 동작)."""
+    """repo의 env.py(루트 .env)가 있으면 사용하고, 없으면 근처 .env/env 파일을 읽습니다 (파일 하나만 복사해 실행해도 동작)."""
     from pathlib import Path
     here = Path(__file__).resolve()
     for p in here.parents:
@@ -18,7 +18,7 @@ def _load_env():
             import env  # noqa: F401  (import 시 env 파일을 os.environ에 올림)
             return
     for p in [here.parent, *here.parents]:
-        for name in ("env", ".env"):
+        for name in (".env", "env"):
             f = p / name
             if f.is_file():
                 for line in f.read_text(encoding="utf-8-sig").splitlines():

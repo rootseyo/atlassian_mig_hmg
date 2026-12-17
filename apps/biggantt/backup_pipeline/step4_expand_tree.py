@@ -1,3 +1,7 @@
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import sys
 import asyncio
 import json
@@ -5,7 +9,6 @@ import os
 import time
 import re
 from datetime import datetime
-from dotenv import load_dotenv
 from playwright.async_api import async_playwright
 
 def get_all_frames_and_page(page):
@@ -135,11 +138,7 @@ def log(message):
 
 async def run_automation():
     # Load environment variables
-    possible_paths = ['env', '../../../env']
-    for path in possible_paths:
-        if os.path.exists(path):
-            load_dotenv(dotenv_path=path)
-            break
+    _env.load_file()  # 루트 .env
 
     log("\n" + "="*80)
     log(" [Step 4: Box Security - Dual-Tab Expand & Extract]")

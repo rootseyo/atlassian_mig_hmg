@@ -431,8 +431,8 @@ from common_utils import (
 
 
 def load_env_file() -> None:
-    """Load environment variables from ../env or ./env file."""
-    _load_env_file(SCRIPT_DIR, candidates=("env",))
+    """Load environment variables from the repo root .env file."""
+    _load_env_file(SCRIPT_DIR)
 
 
 load_env_file()

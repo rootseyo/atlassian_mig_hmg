@@ -129,7 +129,7 @@ PNG/GIF/JPEG 원본 다운로드의 크기를 읽고, 원문 width/height가 있
 
 ## 인증/SSL
 
-기존 `env` 또는 `../env`를 읽으며 프로세스 환경변수가 우선합니다.
+저장소 루트 `.env`를 읽으며 프로세스 환경변수가 우선합니다.
 Cloud URL/ADMIN_EMAIL/API_TOKEN은 선택된 환경의 한 세트만 사용합니다.
 
 ```text

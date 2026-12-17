@@ -107,7 +107,7 @@ python3 step2_query_runner.py --no-prompt --project AAOSFRWDEV --split-projects
   - `../projects.txt` 자동 감지 및 중단 시 안전한 HTML 태그 닫기(`KeyboardInterrupt` 방어)
 - **입력**: `jeditor_mysql_queries.sql` (또는 `jeditor_template_queries.sql`)
 - **출력**: `data_projects/{PKEY}.html` 및 `data_projects/index.html` (또는 단일 `data.html`)
-- **설정**: `../env` 또는 `./env`의 DB 접속 정보(`JIRA_DB_HOST`, `JIRA_DB_PORT`, `JIRA_DB_USER`, `JIRA_DB_PASSWORD`, `JIRA_DB_NAME`)
+- **설정**: 루트 `.env`의 DB 접속 정보(`JIRA_DB_HOST`, `JIRA_DB_PORT`, `JIRA_DB_USER`, `JIRA_DB_PASSWORD`, `JIRA_DB_NAME`)
 
 ---
 
@@ -226,7 +226,7 @@ python3 step5_check_jeditor_templates_sql.py --project AA,BDD --output template_
   - Jira REST API(`rest/api/2/issuetype`) 또는 DB(`issuetype` 테이블) 접속 시 130여 개 이슈 유형을 자동 동기화 및 캐싱(`jira_issue_types_cache.json`)
   - 오프라인/파일 모드에서는 기본 내장 매핑 및 `issue_types.json` 자동 로드, CLI 인자(`--issue-types-map`, `--issue-types-file`)를 통한 커스텀 매핑 지원
 - **Confluence 복사**: 브라우저 대시보드에서 `[📋 필터 결과 표 전체 복사 (N건)]` 또는 `[📋 Confluence 표 복사]` 버튼 클릭 시, 검색 및 프로젝트 필터가 적용된 전체 표를 Confluence 편집 화면에 네이티브 표로 즉시 붙여넣기(`Ctrl+V`/`Cmd+V`) 가능한 서식으로 클립보드 복사 지원 (Markdown 전체 복사, Storage Format XML, TSV 및 단일 행/본문 내용 개별 복사 마법사 포함)
-- **DB 설정**: ../env 또는 ./env. HTML 덤프 입력 시 DB 접속 불필요
+- **DB 설정**: 루트 .env. HTML 덤프 입력 시 DB 접속 불필요
 - SQL 결과 파일은 생성하지 않습니다. SQL 결과가 필요하면 Step 2에서 jeditor_template_queries.sql을 실행하세요.
 
 ---
@@ -301,7 +301,7 @@ python3 get_issue_xml.py
 | `jeditor_migration_statistics.sql` | SQL | 프로젝트별 월간 JEditor 데이터 발생 통계 SQL |
 | `jeditor_template_file_test.sql` | SQL | 템플릿 파일 참조 위치 검증 SQL |
 | `../projects.txt` | Text | 마이그레이션 대상 Jira 프로젝트 키 목록 파일 |
-| `../env` | Config | DB 접속 정보, DC/Cloud URL 및 API 인증 토큰 설정 파일 |
+| 루트 `.env` | Config | DB 접속 정보, DC/Cloud URL 및 API 인증 토큰 설정 파일 |
 
 ---
 
@@ -319,8 +319,8 @@ pip install -r requirements.txt
 playwright install chromium
 ```
 
-### 2. 환경 변수 설정 (`../env` 또는 `./env`)
-스크립트 실행 전 상위 디렉터리의 `../env` 파일에 아래 필수 정보가 올바르게 설정되어 있는지 확인합니다:
+### 2. 환경 변수 설정 (루트 `.env`)
+스크립트 실행 전 저장소 루트의 `.env` 파일에 아래 필수 정보가 올바르게 설정되어 있는지 확인합니다:
 
 ```ini
 # Jira Data Center Database (MySQL)

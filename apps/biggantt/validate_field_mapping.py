@@ -1,4 +1,8 @@
 """Read-only HTML ID mapping and Jira Cloud preflight for one project."""
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import argparse
 import json
@@ -6,7 +10,6 @@ import os
 from datetime import datetime, timezone
 from pathlib import Path
 
-from dotenv import dotenv_values
 
 from field_mapping_data import JiraValidator, NeedsReview, resolve_fields
 
@@ -21,7 +24,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     os.umask(0o077)
-    config = dotenv_values(Path(__file__).resolve().parent.parent.parent / "env")
+    config = _env.file_values()  # 루트 .env
     prefix = "JIRA_CLOUD_" + args.env.upper()
     result = {"project_key": args.project, "status": "NEEDS_REVIEW",
               "checked_at": datetime.now(timezone.utc).isoformat()}

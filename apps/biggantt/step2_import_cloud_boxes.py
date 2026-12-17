@@ -27,7 +27,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # Initialize resilient requests session with exponential backoff retry & default timeout
 session = create_retry_session(total=3, backoff_factor=1.5, timeout=30)
 
-# Shared ../env file (loaded lazily without exiting on import)
+# Shared repo root .env file (loaded lazily without exiting on import)
 ENV_FILE = str(_ENV_PATH)
 load_env_into_environ(required=False)
 
@@ -290,7 +290,7 @@ BP_SSL_VERIFY = False
 
 
 def init_runtime(interactive=True, validate=True):
-    """Load ../env, resolve target Cloud environment, and configure SSL flags."""
+    """Load the repo root .env, resolve target Cloud environment, and configure SSL flags."""
     global ENV, JIRA_CLOUD_URL, JIRA_CLOUD_EMAIL, JIRA_CLOUD_TOKEN
     global BP_API_TOKEN, BIGGANTT_BASE_URL, ENV_LABEL, SCOPE_OWNER_KEY
     global JIRA_SSL_VERIFY, JIRA_CA_BUNDLE, BP_SSL_VERIFY

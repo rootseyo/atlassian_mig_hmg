@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Migrate data.html source rows (HTML/Jira wiki/Markdown + attachments) to Cloud ADF."""
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import argparse
 import base64
 from collections import Counter, deque
@@ -78,20 +82,8 @@ class JiraFieldMappingParser(HTMLParser):
 
 
 def load_environment():
-    """Read the existing literal env format without expanding secrets."""
-    for path in (Path('env'), Path('../../env')):
-        if not path.is_file():
-            continue
-        for line in path.read_text(encoding='utf-8').splitlines():
-            line = line.strip()
-            if not line or line.startswith('#') or '=' not in line:
-                continue
-            key, value = line.split('=', 1)
-            value = value.strip()
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-                value = value[1:-1]
-            os.environ.setdefault(key.strip(), value)
-        break
+    """루트 .env 를 os.environ 에 올림 (값을 펼치지 않고 그대로, 이미 있는 환경변수는 유지)."""
+    _env.load_file()
 
 
 def cloud_config(environment):

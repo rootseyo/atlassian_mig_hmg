@@ -3,7 +3,7 @@ import sys
 
 # Embedded version for copies deployed to offline environments.
 # Follow Semantic Versioning and update this value whenever this file changes.
-# 1.1.0: Load only ../env and display the selected environment configuration.
+# 1.1.0: Load only the repo root .env and display the selected environment configuration.
 # 1.2.0: Continue processing when a Jira user lookup returns 404.
 # 1.3.0: Continue after per-resource errors and report aggregated issues at the end.
 # 1.3.1: Fail fast with an actionable message on DNS/connection failures.
@@ -65,7 +65,7 @@ from common_http_client import create_retry_session
 script_dir = str(_PROJECT_ROOT_PATH)
 ENV_FILE = str(_ENV_FILE_PATH)
 PROJECT_ROOT = script_dir
-# projects.txt is kept beside the project directory (next to ../env), while
+# projects.txt is kept beside the project directory (data/projects.txt), while
 # generated migration artifacts stay in the project directory itself.
 PROJECTS_FILE = str(_PROJECTS_FILE_PATH)
 HIERARCHY_FILE = os.path.join(PROJECT_ROOT, "hierarchy.json")
@@ -147,7 +147,7 @@ def detect_bg_base_url(base_url, token, verify_ssl):
     # Official spec standard: /rest/bigpicture/1.0
     candidate_prefixes = ["/rest/bigpicture/1.0", "/rest/biggantt/1.0"]
 
-    # Prioritize if base_url explicitly specified a prefix in ../env
+    # Prioritize if base_url explicitly specified a prefix in .env
     for prefix in list(candidate_prefixes):
         if prefix in base_url:
             candidate_prefixes.remove(prefix)
@@ -184,14 +184,14 @@ def detect_bg_base_url(base_url, token, verify_ssl):
 
 
 def init_runtime(interactive=True, run_preflight=True):
-    """Initialize ../env config, SSL verification, API base URLs, and optional preflight."""
+    """Initialize .env config, SSL verification, API base URLs, and optional preflight."""
     global ENV_VALUES, ENV, DRY_RUN, TARGET_BOX_ID
     global URL_ENV_NAME, JIRA_TOKEN_ENV_NAME, BIGGANTT_TOKEN_ENV_NAME
     global BASE_URL, JIRA_DC_PAT, BG_DC_JWT_TOKEN, VERIFY_SSL
     global BG_BASE_URL, JIRA_BASE_URL, JIRA_CORE_URL
 
     print(f"\n=== {get_version_label()} ===")
-    print(f"Environment file (script-relative ../env): {ENV_FILE}")
+    print(f"Environment file (repo root .env): {ENV_FILE}")
 
     try:
         ENV_VALUES = load_env_values(ENV_FILE, required=True)
@@ -282,7 +282,7 @@ def validate_preflight(jira_core_url, jira_pat, jira_token_name, bg_base_url, bg
             all_passed = False
             print(f"    [FAIL] Jira DC PAT Authorization Failed! HTTP 401 Unauthorized.")
             print(f"           --> The token in {jira_token_name} ({ENV_FILE}) is invalid, expired, or rejected by Jira.")
-            print(f"           --> Please issue a new Personal Access Token in Jira (Profile > Personal Access Tokens) and update ../env.")
+            print(f"           --> Please issue a new Personal Access Token in Jira (Profile > Personal Access Tokens) and update the repo root .env.")
         elif resp.status_code == 403:
             all_passed = False
             print(f"    [FAIL] Jira DC PAT Permission Forbidden! HTTP 403 Forbidden.")
@@ -325,7 +325,7 @@ def validate_preflight(jira_core_url, jira_pat, jira_token_name, bg_base_url, bg
         elif resp.status_code in (401, 403):
             all_passed = False
             print(f"    [FAIL] BigGantt Token Authorization Failed! HTTP {resp.status_code}.")
-            print(f"           --> Check {bg_token_name} in ../env.")
+            print(f"           --> Check {bg_token_name} in the repo root .env.")
         elif resp.status_code == 404:
             all_passed = False
             print(f"    [FAIL] BigGantt REST API Endpoint Not Found! HTTP 404.")

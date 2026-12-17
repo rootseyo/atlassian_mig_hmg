@@ -1,16 +1,19 @@
 """Unified environment configuration and SSL helpers for BigGantt migration."""
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import os
 from pathlib import Path
 from typing import Dict, Optional, Tuple, Union
 
 import urllib3
-from dotenv import dotenv_values, load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-ENV_FILE = (PROJECT_ROOT.parent.parent / "env").resolve()
+ENV_FILE = _env.env_file_path()  # 루트 .env
 PROJECTS_FILE = (PROJECT_ROOT.parent.parent / "data" / "projects.txt").resolve()
 
 
@@ -27,23 +30,23 @@ def bool_env(
 
 
 def load_env_values(env_path: Optional[Union[str, Path]] = None, required: bool = True) -> Dict[str, Optional[str]]:
-    """Read key-value pairs from ../env without mutating os.environ."""
+    """Read key-value pairs from the repo root .env without mutating os.environ."""
     path = Path(env_path).resolve() if env_path else ENV_FILE
     if not path.is_file():
         if required:
             raise FileNotFoundError(f"Environment file not found: {path}")
         return {}
-    return dict(dotenv_values(path))
+    return dict(_env.file_values(path))
 
 
 def load_env_into_environ(env_path: Optional[Union[str, Path]] = None, required: bool = True) -> Path:
-    """Load ../env into os.environ via python-dotenv."""
+    """Load the repo root .env into os.environ (env.py)."""
     path = Path(env_path).resolve() if env_path else ENV_FILE
     if not path.is_file():
         if required:
             raise FileNotFoundError(f"Environment file not found: {path}")
         return path
-    load_dotenv(dotenv_path=path)
+    _env.load_file(path)
     return path
 
 

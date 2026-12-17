@@ -4,7 +4,7 @@ Exalate Configuration Security Audit Tool for Jira Data Center.
 
 Reviews Exalate Connections, Triggers, and Sync Rules before Jira Cloud
 migration. Queue and error monitoring remains available as an explicit scope.
-Supports ../env configuration (JIRA_DC_OPS, JIRA_DC_STG).
+Supports the repo root .env configuration (JIRA_DC_OPS, JIRA_DC_STG).
 """
 
 import argparse
@@ -125,7 +125,7 @@ def parse_args() -> argparse.Namespace:
         "--env",
         dest="target",
         choices=["JIRA_DC_OPS", "JIRA_DC_STG", "OPS", "STG", "ops", "stg"],
-        help="Target Jira environment from ../env: JIRA_DC_OPS (Operations) or JIRA_DC_STG (Staging).",
+        help="Target Jira environment from .env: JIRA_DC_OPS (Operations) or JIRA_DC_STG (Staging).",
     )
 
     parser.add_argument(
@@ -184,7 +184,7 @@ def parse_args() -> argparse.Namespace:
         "--env-file",
         type=str,
         default=None,
-        help="Path to environment file (default: auto-detects ../env, env, .env)",
+        help="Path to environment file (default: repo root .env)",
     )
     parser.add_argument(
         "--debug",
@@ -250,7 +250,7 @@ def main() -> int:
     # Logger setup
     logger = setup_logging(debug=args.debug)
 
-    # Resolve configuration from ../env or CLI overrides
+    # Resolve configuration from .env or CLI overrides
     try:
         config = resolve_config(
             target=args.target,

@@ -1,5 +1,9 @@
 """Shared environment, formatting, and JSON helpers for JEditor migration tools."""
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import json
 import os
@@ -12,31 +16,8 @@ def load_env_file(
     candidates: tuple[str, ...] = ("env", ".env"),
     override: bool = False,
 ) -> Path | None:
-    """Load the first existing env file from parent/current directory into os.environ."""
-    search_paths = [
-        parent / name
-        for parent in (base_dir.parent.parent, base_dir.parent, base_dir)  # repo 루트(apps/<앱>/..)/env 우선
-        for name in candidates
-    ]
-    for env_path in search_paths:
-        if not env_path.is_file():
-            continue
-        try:
-            from dotenv import load_dotenv
-            load_dotenv(dotenv_path=env_path, override=override)
-            return env_path
-        except ModuleNotFoundError:
-            for line in env_path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, value = line.split("=", 1)
-                key = key.strip()
-                value = value.strip().strip('"').strip("'")
-                if key and (override or key not in os.environ):
-                    os.environ[key] = value
-            return env_path
-    return None
+    """저장소 루트 .env 를 os.environ 에 올립니다 (env.py). base_dir·candidates 는 예전 호출 호환용."""
+    return _env.load_file(override=override)
 
 
 def get_db_config_from_env() -> dict[str, str | int]:

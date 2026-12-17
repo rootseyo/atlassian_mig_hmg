@@ -1,7 +1,11 @@
 """
-Configuration loader supporting ../env, Jira Data Center environments (OPS, STG),
+Configuration loader supporting the repo root .env (env.py), Jira Data Center environments (OPS, STG),
 and backward-compatible generic variables.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 from dataclasses import dataclass
 import logging
@@ -9,7 +13,6 @@ import os
 from pathlib import Path
 from typing import Optional, Tuple
 import urllib3
-from dotenv import load_dotenv
 
 
 @dataclass
@@ -33,35 +36,18 @@ class ExalateConfig:
 
 def load_environment(env_file_path: Optional[str] = None) -> Optional[str]:
     """
-    Search and load environment variables from env file.
-    
+    Load environment variables.
+
     Priority:
-    1. Explicit env_file_path if passed
-    2. ../env (Standard hmc_wave root env)
-    3. env
-    4. .env
-    5. ../.env
+    1. Explicit env_file_path if passed (--env-file)
+    2. The repo root .env (env.py) — 접속 정보는 루트 .env 하나
     """
     if env_file_path:
-        p = Path(env_file_path)
-        if p.exists():
-            load_dotenv(dotenv_path=p, override=True)
-            return str(p)
-        else:
-            # Still attempt to load, might be absolute or relative
-            load_dotenv(dotenv_path=env_file_path, override=True)
-            return env_file_path
+        loaded = _env.load_file(env_file_path, override=True)
+        return str(loaded) if loaded else env_file_path
 
-    possible_paths = ["../../env", "env", ".env", "../../.env"]
-    for path in possible_paths:
-        p = Path(path)
-        if p.exists():
-            load_dotenv(dotenv_path=p, override=True)
-            return str(p)
-
-    # Fallback to system environment variables
-    load_dotenv()
-    return None
+    loaded = _env.load_file(override=True)
+    return str(loaded) if loaded else None
 
 
 def normalize_target_env(target: Optional[str]) -> str:
@@ -85,7 +71,7 @@ def resolve_config(
     logger: Optional[logging.Logger] = None,
 ) -> ExalateConfig:
     """
-    Resolve Jira DC connection parameters based on ../env variable conventions.
+    Resolve Jira DC connection parameters based on .env variable conventions.
     
     Supports:
     - JIRA_DC_OPS (JIRA_DC_OPS_URL, JIRA_DC_OPS_API_TOKEN, JIRA_DC_OPS_USERNAME, JIRA_DC_OPS_PASSWORD)
@@ -172,7 +158,7 @@ def resolve_config(
         raise ValueError(
             f"No Jira Base URL found for target '{target_env}'. "
             f"Please check that {target_env}_URL (e.g. JIRA_DC_OPS_URL or JIRA_DC_STG_URL) or JIRA_BASE_URL "
-            f"is set in ../env."
+            f"is set in .env."
         )
 
     # SSL Verification resolution

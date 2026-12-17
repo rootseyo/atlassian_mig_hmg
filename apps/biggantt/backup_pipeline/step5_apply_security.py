@@ -1,3 +1,7 @@
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import sys
 import asyncio
 import json
@@ -7,7 +11,6 @@ import re
 import requests
 from requests.auth import HTTPBasicAuth
 from datetime import datetime
-from dotenv import load_dotenv
 from playwright.async_api import async_playwright
 
 def log(message):
@@ -321,11 +324,7 @@ async def update_box_description(page, box_id, failed_items):
         log(f"    [Error] Failed to update description: {e}")
 
 async def run_automation():
-    possible_paths = ['env', '../../../env']
-    for path in possible_paths:
-        if os.path.exists(path):
-            load_dotenv(dotenv_path=path)
-            break
+    _env.load_file()  # 루트 .env
 
     log("\n" + "="*80)
     log(" [Step 5: Apply Box Security Settings]")

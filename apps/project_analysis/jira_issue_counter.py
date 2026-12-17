@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import os
 import sys
 import argparse
@@ -6,24 +10,16 @@ import urllib3
 import requests
 from requests.auth import HTTPBasicAuth
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from dotenv import load_dotenv
 
 def log(message):
     print(f"[*] {message}")
 
 def load_environment():
-    # 현재 디렉토리 또는 부모 디렉토리의 env 파일 로드
-    possible_paths = ['env', '../../env']
-    loaded = False
-    for path in possible_paths:
-        if os.path.exists(path):
-            load_dotenv(dotenv_path=path)
-            log(f"Loaded environment variables from: {path}")
-            loaded = True
-            break
-    if not loaded:
-        # 기본 시스템 환경 변수 사용을 위해 경고만 출력
-        log("Warning: 'env' file not found in common paths. Using system environment variables.")
+    path = _env.load_file()  # 루트 .env
+    if path:
+        log(f"Loaded environment variables from: {path}")
+    else:
+        log("Warning: .env file not found. Using system environment variables.")
 
 def get_projects(file_path):
     if not os.path.exists(file_path):

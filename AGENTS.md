@@ -43,7 +43,7 @@
 ## 4. 저장소 구조 규칙 (Repository Layout)
 - 루트: `main.py`(실행기), `env.py`(공통 설정), `common/`(공용 코드), `data/`(공용 입력), `apps/<앱>/`(앱별 코드).
 - 앱마다 `apps/<앱>/main.py`에 `MENU`를 두고, 스크립트를 추가하면 메뉴에도 등록합니다. `python main.py --check`로 확인합니다.
-- 접속 정보는 루트 `env` 파일에서 `env.py`로 읽습니다. **토큰·비밀번호·개인 이메일을 코드에 하드코딩하지 않습니다.** 새 키는 `env.example`에 이름만 추가합니다.
+- 접속 정보는 루트 `.env` 파일 하나에서 `env.py`로 읽습니다(앱 폴더에 env 파일을 두거나 스크립트가 직접 찾지 않음 — `env.load_file()` / `env.file_values()` 사용). **토큰·비밀번호·개인 이메일을 코드에 하드코딩하지 않습니다.** 새 키는 `.env.example`에 이름만 추가합니다.
 - 실행 결과·고객 데이터는 앱의 `output/`에 저장하고 커밋하지 않습니다 (`.gitignore`).
 - 새 앱은 `python main.py --new <앱이름>`으로 `apps/_template`을 복사해 시작합니다.
 - 자세한 협업 규칙: `CONTRIBUTING.md`

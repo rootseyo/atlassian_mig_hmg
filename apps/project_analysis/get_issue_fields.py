@@ -1,17 +1,15 @@
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import os
 import sys
 import json
 from getpass import getpass
 import requests
 from requests.auth import HTTPBasicAuth
-from dotenv import load_dotenv
 
-# Load env variables from env file (without dot)
-possible_paths = ['env', '../../env']
-for path in possible_paths:
-    if os.path.exists(path):
-        load_dotenv(dotenv_path=path)
-        break
+# 접속 정보: 루트 .env (위의 import env 에서 로드)
 
 def select_environment():
     """Prompt the user to select the Jira target environment."""

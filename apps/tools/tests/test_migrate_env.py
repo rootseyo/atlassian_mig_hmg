@@ -11,6 +11,12 @@ sys.path.insert(0, str(APP))
 import migrate_env as me  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def no_real_legacy(tmp_path, monkeypatch):
+    """이 PC 저장소 루트의 실제 env 를 읽지 않게 격리."""
+    monkeypatch.setattr(me, "LEGACY", tmp_path / "no_legacy_env")
+
+
 @pytest.fixture
 def old(tmp_path):
     """예전 작업 폴더: 루트 env, auth.py, 앱별 env/.env, 견본·venv 는 무시돼야 함."""
@@ -130,3 +136,16 @@ def test_wizard_flow(old, tmp_path, monkeypatch):
     with patch("builtins.input", side_effect=[str(old), "y", "2", "y"]):
         assert me.main(None) == 0
     assert me.env._parse(target)["JIRA_CLOUD_OPS_API_TOKEN"] == "tok-jeditor"
+
+
+def test_legacy_root_env_moves_to_dotenv(tmp_path, monkeypatch):
+    legacy = tmp_path / "repo" / "env"
+    legacy.parent.mkdir()
+    legacy.write_text("JIRA_CLOUD_OPS_URL=https://ops.atlassian.net\nCONF_EMAIL=a@b.c\n", encoding="utf-8")
+    target = legacy.parent / ".env"
+    monkeypatch.setattr(me, "LEGACY", legacy)
+    assert me.main(["--target", str(target)]) == 0 and not target.exists()  # 미리보기
+    assert me.main(["--target", str(target), "--apply"]) == 0  # --source 없이 루트 env 만
+    vals = me.env._parse(target)
+    assert vals["JIRA_CLOUD_OPS_URL"] == "https://ops.atlassian.net" and vals["CONF_EMAIL"] == "a@b.c"
+    assert legacy.exists()  # 예전 파일은 지우지 않음

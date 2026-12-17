@@ -1,5 +1,9 @@
 """Generate a Confluence-ready HTML report of Jira Project Lead change history from MySQL Audit Logs."""
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import argparse
 import csv
@@ -29,23 +33,8 @@ def log_step(msg: str) -> None:
 
 
 def load_env_file(base_dir: Path) -> Path | None:
-    """Load the first existing env/.env file from current or parent directory."""
-    for parent in (base_dir, base_dir.parent):
-        for name in ("env", ".env"):
-            env_path = parent / name
-            if not env_path.is_file():
-                continue
-            for line in env_path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, value = line.split("=", 1)
-                key = key.strip()
-                value = value.strip().strip('"').strip("'")
-                if key and key not in os.environ:
-                    os.environ[key] = value
-            return env_path
-    return None
+    """저장소 루트 .env 를 os.environ 에 올립니다 (env.py)."""
+    return _env.load_file()
 
 
 def get_db_config_from_env() -> dict[str, str | int]:

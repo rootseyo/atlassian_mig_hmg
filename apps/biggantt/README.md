@@ -54,8 +54,8 @@ source ../venv/bin/activate  # macOS / Linux
 pip install requests python-dotenv urllib3
 ```
 
-### 2.2 환경 변수 파일 (`../env`)
-마이그레이션 스크립트는 보안 및 운영 격리를 위해 프로젝트 상위 디렉터리의 `../env` 파일을 참조합니다.
+### 2.2 환경 변수 파일 (루트 `.env`)
+마이그레이션 스크립트는 저장소 루트의 `.env` 파일(env.py)을 참조합니다.
 
 ```env
 # ==========================================
@@ -218,9 +218,9 @@ Start/End Field Mapping은 루트의 대화형 실행기와 Playwright UI 흐름
 ## 6. 오류 발생 시 대처 가이드 (FAQ & Troubleshooting)
 
 ### Q1. `Error: env file not found` 또는 `Missing environment variables` 에러
-- **원인**: 프로젝트 상위 디렉터리(`../env`)에 환경 변수 파일이 없거나, 선택한 환경(STG/OPS)의 필수 토큰이 비어있습니다.
+- **원인**: 저장소 루트(`.env`)에 환경 변수 파일이 없거나, 선택한 환경(STG/OPS)의 필수 토큰이 비어있습니다.
 - **해결**:
-  1. `biggantt` 폴더의 상위 디렉터리(`..`)에 `env` 파일이 존재하는지 확인합니다.
+  1. 저장소 루트에 `.env` 파일이 존재하는지 확인합니다 (`python env.py`).
   2. `JIRA_DC_xxx_URL`, `JIRA_DC_xxx_API_TOKEN`, `JIRA_DC_xxx_BIGGANTT_API_TOKEN` 값이 정상 입력되었는지 확인합니다.
 
 ---
@@ -247,14 +247,14 @@ Start/End Field Mapping은 루트의 대화형 실행기와 Playwright UI 흐름
 - **해결**:
   1. Jira Cloud 관리 콘솔 > 사용자 관리(User Management)로 이동합니다.
   2. 마이그레이션 관리자 계정 프로필 URL의 맨 뒷부분(예: `712020:xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)을 복사합니다.
-  3. `../env` 파일의 `SCOPE_OWNER_KEY` 값을 해당 Account ID로 수정 후 재실행합니다.
+  3. 루트 `.env` 파일의 `SCOPE_OWNER_KEY` 값을 해당 Account ID로 수정 후 재실행합니다.
 
 ---
 
 ### Q5. `SSL: CERTIFICATE_VERIFY_FAILED` 오류 발생
 - **원인**: 사내 Jira Data Center 서버가 사설 SSL 인증서를 사용하여 Python `requests`가 인증서를 신뢰하지 못함.
 - **해결**:
-  - `../env` 파일에 `JIRA_SSL_VERIFY=False`를 지정하여 SSL 검증을 비활성화하거나, 사내 루트 인증서 경로를 `JIRA_CA_BUNDLE=/path/to/ca-bundle.crt`로 지정합니다.
+  - 루트 `.env` 파일에 `JIRA_SSL_VERIFY=False`를 지정하여 SSL 검증을 비활성화하거나, 사내 루트 인증서 경로를 `JIRA_CA_BUNDLE=/path/to/ca-bundle.crt`로 지정합니다.
 
 ---
 

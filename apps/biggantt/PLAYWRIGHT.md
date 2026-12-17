@@ -114,9 +114,9 @@ CFMT / AGILE-69의 `SAVED_UNCHANGED`, HTTP 200, 허용된 저장 요청 1회,
 
 ## 테스트 환경 인계
 
-전달 대상은 아래 소스·문서·테스트 fixture다. `../env`, `.playwright/`, 브라우저 state,
+전달 대상은 아래 소스·문서·테스트 fixture다. 루트 `.env`, `.playwright/`, 브라우저 state,
 실제 마이그레이션 HTML, 실행 결과는 전달 묶음에 넣지 않는다.
-대상 환경에서 `../env`를 별도로 설정하고 Chrome을 설치한 뒤 직접 로그인한다.
+대상 환경에서 루트 `.env`를 별도로 설정하고 Chrome을 설치한 뒤 직접 로그인한다.
 현재 통합 실행기의 수동 로그인 Chrome 경로는 macOS 기준이다. 다른 OS에서는
 통합 `--interactive-login`을 사용하기 전에 경로 지원을 추가해야 한다.
 인증 도구 자체에는 `--chrome-path` 인자가 있다.

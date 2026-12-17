@@ -289,7 +289,7 @@ def run_step2(
         if not source_file:
             raise RuntimeError(
                 "Jira DB에 접속할 수 없고, 추출에 사용할 기존 data.html 파일도 찾을 수 없습니다.\n"
-                "  1) ../env 또는 ./env에 JIRA_DB_HOST, JIRA_DB_USER, JIRA_DB_PASSWORD를 설정하거나\n"
+                "  1) 루트 .env 에 JIRA_DB_HOST, JIRA_DB_USER, JIRA_DB_PASSWORD를 설정하거나\n"
                 "  2) --input <data.html> 옵션으로 기존 내보내기 파일을 지정하세요."
             )
 

@@ -31,8 +31,9 @@ sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / 
 import env  # noqa: E402
 from common.cli import command_line, confirm, is_interactive, prompt_menu, prompt_value  # noqa: E402
 
-TARGET = env.ROOT / "env"
-EXAMPLE = env.ROOT / "env.example"
+TARGET = env.DEFAULT_ENV_FILE          # 루트 .env
+EXAMPLE = env.EXAMPLE_FILE             # 루트 .env.example
+LEGACY = env.LEGACY_ENV_FILE           # 예전 이름 루트 env (있으면 가장 먼저 읽음)
 
 SKIP_DIRS = {".git", "venv", ".venv", "node_modules", "__pycache__", "site-packages", ".pytest_cache",
              ".playwright", "output", "outputs", "results", "Lib", "Scripts"}
@@ -68,7 +69,7 @@ class Plan:
     filled: dict[str, str]                         # 표준 키 ← 예전 키
     new_keys: list[str]                            # 기존 루트 env 에 없던 키
     changed_keys: list[str]                        # 기존 루트 env 와 값이 달라지는 키
-    missing_example: list[str]                     # env.example 에 있는데 값이 없는 키
+    missing_example: list[str]                     # .env.example 에 있는데 값이 없는 키
 
 
 # ── 읽기 ──────────────────────────────────────────────────────
@@ -176,7 +177,7 @@ def mask(key: str, value: str) -> str:
 
 
 def example_keys(path: Path = EXAMPLE) -> list[str]:
-    """env.example 에서 기본값이 비어 있는 키 (= 직접 채워야 하는 키)."""
+    """.env.example 에서 기본값이 비어 있는 키 (= 직접 채워야 하는 키)."""
     if not path.is_file():
         return []
     vals, _ = parse_env_text(path.read_text(encoding="utf-8"))
@@ -233,13 +234,13 @@ def quote(value: str) -> str:
 
 
 def render(plan: Plan, example_path: Path = EXAMPLE) -> str:
-    """env.example 의 순서·섹션 주석을 따르고, 그 밖의 키는 끝에 모은다."""
-    lines = [f"# 루트 env - {datetime.now():%Y-%m-%d %H:%M} migrate_env.py 로 생성 (git 에 올리지 마세요)", ""]
+    """.env.example 의 순서·섹션 주석을 따르고, 그 밖의 키는 끝에 모은다."""
+    lines = [f"# 루트 .env - {datetime.now():%Y-%m-%d %H:%M} migrate_env.py 로 생성 (git 에 올리지 마세요)", ""]
     used = set()
     if example_path.is_file():
         for raw in example_path.read_text(encoding="utf-8").splitlines():
             s = raw.strip()
-            if s.startswith("# ──") or s.startswith("# env.example") or s.startswith("#   "):
+            if s.startswith("# ──") or s.startswith(("# .env.example", "# env.example")) or s.startswith("#   "):
                 continue  # 견본 안내문은 뺌
             if not s or s.startswith("#"):
                 lines.append(raw)
@@ -248,7 +249,7 @@ def render(plan: Plan, example_path: Path = EXAMPLE) -> str:
             if key in used:
                 continue
             used.add(key)
-            default = parse_env_text(s)[0].get(key, "")  # 값을 못 찾으면 env.example 기본값
+            default = parse_env_text(s)[0].get(key, "")  # 값을 못 찾으면 .env.example 기본값
             lines.append(f"{key}={quote(plan.values.get(key) or default)}")
     extra = sorted(k for k in plan.values if k not in used)
     if extra:
@@ -293,7 +294,7 @@ def show_plan(plan: Plan) -> None:
     for k, opts in plan.conflicts.items():
         print(f"  ? {k}: {len(opts)}개 값 중 {mask(k, plan.values[k])} 사용 ({plan.origin[k]})")
     if plan.missing_example:
-        print(f"  - env.example 에 있으나 값이 없는 키 {len(plan.missing_example)}개: "
+        print(f"  - .env.example 에 있으나 값이 없는 키 {len(plan.missing_example)}개: "
               f"{', '.join(plan.missing_example[:12])}{' ...' if len(plan.missing_example) > 12 else ''}")
 
 
@@ -313,7 +314,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--source", type=Path, action="append",
-                    help="예전 작업 폴더 또는 env 파일 (여러 번 지정 가능)")
+                    help="예전 작업 폴더 또는 env 파일 (여러 번 지정 가능). 없으면 루트의 예전 env 만 옮김")
     ap.add_argument("--target", type=Path, default=TARGET, help=f"쓸 파일 (기본: {TARGET})")
     ap.add_argument("--apply", action="store_true", help="실제로 씀 (없으면 미리보기만)")
     ap.add_argument("--max-depth", type=int, default=5)
@@ -324,13 +325,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     interactive = argv is None and is_interactive()
     if interactive:
-        print("\n=== 예전 env 파일 → 루트 env 하나로 합치기 ===")
+        print("\n=== 예전 env 파일 → 루트 .env 하나로 합치기 ===")
         print(f"결과 파일: {args.target}")
-        default = str(env.ROOT.parent) if (env.ROOT.parent / "env").exists() else None
-        raw = prompt_value("예전 작업 폴더 경로 (여러 개는 ; 로 구분)", default, required=True)
-        args.source = [Path(p.strip()).expanduser() for p in raw.split(";") if p.strip()]
-    if not args.source:
-        print("--source 가 필요합니다 (인자 없이 실행하면 대화형으로 물어봅니다)")
+        if LEGACY.is_file():
+            print(f"루트의 예전 이름 파일({LEGACY.name})은 자동으로 가장 먼저 옮깁니다.")
+        raw = prompt_value("그 밖의 예전 작업 폴더 경로 (여러 개는 ; 로 구분, 없으면 엔터)", None)
+        args.source = [Path(p.strip()).expanduser() for p in (raw or "").split(";") if p.strip()]
+    args.source = args.source or []
+    legacy = LEGACY.resolve() if LEGACY.is_file() and LEGACY.resolve() != args.target.resolve() else None
+    if not args.source and not legacy:
+        print("--source 가 필요합니다 (루트에 예전 env 도 없습니다. 인자 없이 실행하면 대화형으로 물어봅니다)")
         return 2
     missing = [p for p in args.source if not p.exists()]
     if missing:
@@ -338,7 +342,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
 
     target = read_source(args.target, "target") if args.target.is_file() else None
-    sources = discover(args.source, args.max_depth, exclude=[args.target])
+    sources = discover(args.source, args.max_depth, exclude=[args.target] + ([legacy] if legacy else []))
+    if legacy:  # 루트의 예전 env 가 가장 우선 (기존 .env 다음)
+        sources.insert(0, read_source(legacy, "env"))
     if not sources and not target:
         print("env / .env / auth.py 파일을 찾지 못했습니다.")
         return 1
@@ -373,6 +379,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if interactive:
         opts = [("--source", str(p)) for p in args.source] + [("--apply", None)]
+        if legacy:
+            print(f"\n.env 확인이 끝나면 루트의 {LEGACY.name} 파일은 지워도 됩니다 (지우기 전까지 .env 가 우선).")
         print("\n다음에는 이 명령으로 바로 실행할 수 있습니다:")
         print("  " + command_line(str(Path(__file__).resolve().relative_to(env.ROOT)), opts))
     return 0

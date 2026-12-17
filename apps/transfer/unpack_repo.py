@@ -237,8 +237,8 @@ def main(argv: Sequence[str] | None = None, zip_path: str | None = None) -> int:
     print(f"적용 완료: {dest}")
     if (dest / "main.py").is_file():
         subprocess.run([sys.executable, "main.py", "--check"], cwd=dest)
-    if not any((dest / n).is_file() for n in ("env", ".env")):
-        print("\n다음: 접속 정보 파일(env)이 없습니다. 예전 작업 폴더에서 옮기려면")
+    if not any((dest / n).is_file() for n in (".env", "env")):
+        print("\n다음: 접속 정보 파일(.env)이 없습니다. 예전 작업 폴더에서 옮기려면")
         print(f"  cd {dest}\n  python apps/tools/migrate_env.py --source <예전 폴더>")
     return 0
 

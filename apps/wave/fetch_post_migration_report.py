@@ -13,6 +13,10 @@ Usage:
   python3 fetch_post_migration_report.py <planId> --dc-env OPS --plan-name wave2
   python3 fetch_post_migration_report.py --list-plans --dc-env OPS
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import argparse
 from collections import Counter
@@ -45,36 +49,8 @@ except ImportError:
 # ---------------------------------------------------------------------------
 
 def load_environment(env_file=None):
-    """Load ./env or ../env into os.environ."""
-    candidates = []
-    if env_file:
-        candidates.append(Path(env_file).expanduser())
-    else:
-        script_dir = Path(__file__).resolve().parent
-        candidates.extend([
-            Path("env"),
-            Path("../../env"),
-            script_dir / "env",
-            script_dir.parent.parent / "env",
-        ])
-
-    for path in candidates:
-        if not path.is_file():
-            continue
-        if load_dotenv is not None:
-            load_dotenv(dotenv_path=path, override=False)
-        else:
-            for line in path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                key, value = line.split("=", 1)
-                key = key.strip()
-                value = value.strip().strip('"').strip("'")
-                if key:
-                    os.environ.setdefault(key, value)
-        return path
-    return None
+    """루트 .env (또는 --env-file 로 준 파일)를 os.environ 에 올립니다 (env.py, 이미 있는 환경변수는 유지)."""
+    return _env.load_file(env_file)
 
 
 def _clean_env(name, default=""):
@@ -357,7 +333,7 @@ def parse_args():
     parser.add_argument(
         "--env-file",
         default=None,
-        help="env 파일 경로 (기본: ./env 또는 ../env 자동 탐색)",
+        help="env 파일 경로 (기본: 루트 .env)",
     )
     parser.add_argument(
         "-o", "--output",

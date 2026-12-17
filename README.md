@@ -11,7 +11,7 @@ cd atlassian_mig_hmg
 python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 
-cp env.example env        # 값 채우기 (또는 python main.py tools env_manager 로 웹 편집)
+cp .env.example .env      # 값 채우기 (또는 python main.py tools env_manager 로 웹 편집)
 python main.py            # 대화형으로 앱 선택 → 스크립트 선택
 ```
 
@@ -19,7 +19,7 @@ python main.py            # 대화형으로 앱 선택 → 스크립트 선택
 python main.py --list                     # 앱 목록
 python main.py jeditor                    # jeditor 메뉴로 바로 이동
 python main.py transfer send_file a.py    # 앱의 항목을 바로 실행 (번호·파일명 모두 가능)
-python main.py --check                    # env 파일, 메뉴 구성 점검
+python main.py --check                    # .env 파일, 메뉴 구성 점검
 python main.py --new my_app               # 새 앱 만들기 (apps/_template 복사)
 ```
 
@@ -27,8 +27,8 @@ python main.py --new my_app               # 새 앱 만들기 (apps/_template �
 
 ```
 main.py              실행기: apps/*/main.py 를 찾아 메뉴로 보여 줌
-env.py               공통 설정: env 파일 로드, 접속 정보, 공용 경로
-env.example          env 견본 (키 이름만, 값 없음)  ← 새 키가 생기면 여기에도 추가
+env.py               공통 설정: 루트 .env 로드, 접속 정보, 공용 경로
+.env.example         .env 견본 (키 이름만, 값 없음)  ← 새 키가 생기면 여기에도 추가
 common/cli.py        앱 메뉴/스크립트 실행 도우미
 data/                여러 앱이 같이 쓰는 입력 (projects.txt, confluence_spaces.txt)
 apps/<앱>/main.py    앱 메뉴 (MENU 목록)
@@ -49,7 +49,6 @@ local/               개인 작업 파일 (git 제외)
 | `rich_filter` | Rich Filter / Dashboard 추출 |
 | `share_permission` | 대시보드·필터 공유 권한 |
 | `user_group` | DC → Cloud 그룹 멤버 동기화 |
-| `announcer` | Announcer 공지 생성·수정·삭제 |
 | `jse` | JSE JQL 리포트 |
 | `confluence_pages` | 작업 공유용 Confluence 페이지 갱신 |
 | `transfer` | 로컬 ↔ 테스트 환경 파일/텍스트 전송 |
@@ -57,7 +56,7 @@ local/               개인 작업 파일 (git 제외)
 
 ## 설정 (env)
 
-* 접속 정보는 **루트의 `env` 파일 하나**에서 관리합니다. git에는 올라가지 않습니다.
+* 접속 정보는 **루트의 `.env` 파일 하나**에서 관리합니다. git에는 올라가지 않습니다. 모든 스크립트는 `env.py`를 거쳐 이 파일만 읽습니다 (앱 폴더의 `env` 파일은 읽지 않음).
 * 코드에서는 `env.py`를 통해 읽습니다. 토큰·비밀번호·개인 이메일을 코드에 직접 쓰지 마세요.
 
 ```python
@@ -93,8 +92,8 @@ python main.py sync                           # 받기 → 확인 → 적용 →
 * 이름 패턴이 다른 첨부(예전 `send_file`)는 sync 가 목록만 보여 줍니다 → `download.py`로 받기.
 
 ### 예전 작업 폴더에서 옮겨 올 때 (운영/테스트 환경)
-앱마다 흩어져 있던 `env`, `.env`, `auth.py`를 루트 `env` 하나로 합칩니다. 키는 버리거나 이름을 바꾸지 않고,
-기존 루트 `env`는 `env.<시각>.bak`로 백업합니다. 기본은 미리보기이고, 화면에는 비밀 값을 가려서 보여 줍니다.
+앱마다 흩어져 있던 `env`, `.env`, `auth.py`와 루트의 예전 이름 `env`를 루트 `.env` 하나로 합칩니다. 키는 버리거나 이름을 바꾸지 않고,
+기존 루트 `.env`는 `.env.<시각>.bak`로 백업합니다. 기본은 미리보기이고, 화면에는 비밀 값을 가려서 보여 줍니다.
 
 ```bash
 python apps/tools/migrate_env.py                         # 대화형

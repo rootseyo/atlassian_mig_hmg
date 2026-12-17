@@ -1,3 +1,7 @@
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import sys
 import asyncio
 import json
@@ -24,7 +28,6 @@ if __name__ == "__main__" and any(arg in ("-V", "--version") for arg in sys.argv
 
 import requests
 from requests.auth import HTTPBasicAuth
-from dotenv import load_dotenv
 from datetime import datetime
 from playwright.async_api import async_playwright
 
@@ -496,11 +499,7 @@ async def configure_box_owner(page, box):
 
 # --- Runner ---
 async def run_automation():
-    possible_paths = ['env', '../../../env']
-    for path in possible_paths:
-        if os.path.exists(path):
-            load_dotenv(dotenv_path=path)
-            break
+    _env.load_file()  # 루트 .env
 
     log("\n" + "="*80)
     log(f" [Step 3: Create Boxes | {get_version_label()}]")

@@ -17,6 +17,10 @@
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _envmod  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import base64
 import datetime as dt
@@ -31,20 +35,8 @@ from typing import Any
 
 
 def load_env_file(base_dir: Path) -> Path | None:
-    for parent in (base_dir, base_dir.parent, Path.cwd()):
-        for name in ("env", ".env"):
-            p = parent / name
-            if p.is_file():
-                for line in p.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-                    line = line.strip()
-                    if not line or line.startswith("#") or "=" not in line:
-                        continue
-                    k, v = line.split("=", 1)
-                    k, v = k.strip(), v.strip().strip('"').strip("'")
-                    if k and k not in os.environ:
-                        os.environ[k] = v
-                return p
-    return None
+    """저장소 루트 .env 를 os.environ 에 올립니다 (env.py)."""
+    return _envmod.load_file()
 
 
 def _env(name: str, default: str = "") -> str:

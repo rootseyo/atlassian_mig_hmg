@@ -6,6 +6,10 @@ prevents server memory issues and query timeouts, and streams data directly to H
 Supports splitting output into individual project HTML files (data_projects/{PKEY}.html)
 along with an interactive master index dashboard (data_projects/index.html).
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import os
 import sys
@@ -148,13 +152,7 @@ from common_utils import (
 )
 
 # Load environment variables
-possible_paths = ['env', '../../env']
-env_loaded = False
-for path in possible_paths:
-    if os.path.exists(path):
-        load_dotenv(dotenv_path=path)
-        env_loaded = True
-        break
+env_loaded = _env.ENV_FILE is not None  # 루트 .env
 
 
 def format_time(seconds):
@@ -1093,11 +1091,11 @@ def main():
         append_mode = args.append
 
     if not env_loaded and not os.getenv("JIRA_DB_HOST"):
-        print("[INFO] 'env' 파일이 감지되지 않아 시스템 환경 변수를 확인합니다.")
+        print("[INFO] 루트 .env 파일이 없어 시스템 환경 변수를 확인합니다.")
 
     db_config = get_db_config()
     if not db_config["host"] or not db_config["user"] or not db_config["database"]:
-        print("\n[ERROR] Missing Database credentials in your 'env' configuration.")
+        print("\n[ERROR] Missing Database credentials in your .env configuration.")
         print("Please configure the following keys in your env file:")
         print("  JIRA_DB_HOST=your_host")
         print("  JIRA_DB_PORT=3306")

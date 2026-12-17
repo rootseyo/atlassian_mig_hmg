@@ -17,9 +17,10 @@ import urllib.parse
 from http.server import HTTPServer, BaseHTTPRequestHandler
 
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-ENV_PATH = os.environ.get("ENV_FILE_PATH") or os.path.join(_REPO_ROOT, "env")
-if not os.path.exists(ENV_PATH) and os.path.exists(os.path.join(_REPO_ROOT, ".env")):
-    ENV_PATH = os.path.join(_REPO_ROOT, ".env")
+import sys as _sys
+_sys.path.insert(0, _REPO_ROOT)
+import env as _env  # noqa: E402
+ENV_PATH = str(_env.env_file_path())  # 루트 .env (없으면 새로 만들 위치)
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("PORT", 8080))

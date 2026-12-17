@@ -1,4 +1,8 @@
 """Read-only Jira DC settings snapshot and Default Value-first migration policy."""
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 from datetime import datetime, timezone
 from hashlib import sha256
 from html import escape
@@ -64,18 +68,13 @@ def load_cloud_field_mapping(mapping_path: Path | str | None = None) -> tuple[di
 
 
 def load_cloud_env_urls(env_file: Path | str | None = None) -> dict[str, str]:
-    """환경변수 및 env 파일에서 Jira Cloud 및 Data Center URL들을 로드합니다."""
+    """환경변수 및 루트 .env 에서 Jira Cloud 및 Data Center URL들을 로드합니다."""
     urls: dict[str, str] = {}
 
     candidates = []
     if env_file:
         candidates.append(Path(env_file))
-    candidates.extend([
-        SCRIPT_DIR.parent.parent / "env",
-        SCRIPT_DIR / "env",
-        SCRIPT_DIR.parent.parent / ".env",
-        SCRIPT_DIR / ".env",
-    ])
+    candidates.append(_env.env_file_path())  # 루트 .env
     target_keys = (
         "JIRA_CLOUD_SANDBOX_URL",
         "JIRA_CLOUD_OPS_URL",

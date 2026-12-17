@@ -6,6 +6,10 @@ Usage examples:
   python3 sync_group_members.py --source-env OPS --cloud-env SANDBOX "group-a, group-b" --dry-run
   python3 sync_group_members.py --groups "group-a, group-b" --create-group
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import argparse
 import base64
@@ -27,33 +31,8 @@ import urllib.request
 # ---------------------------------------------------------------------------
 
 def load_environment(env_file=None):
-    """Read the literal env format without expanding secrets."""
-    candidates = []
-    if env_file:
-        candidates.append(Path(env_file).expanduser())
-    else:
-        script_dir = Path(__file__).resolve().parent
-        candidates.extend([
-            Path('env'),
-            Path('../../env'),
-            script_dir / 'env',
-            script_dir.parent.parent / 'env',
-        ])
-
-    for path in candidates:
-        if not path.is_file():
-            continue
-        for line in path.read_text(encoding='utf-8').splitlines():
-            line = line.strip()
-            if not line or line.startswith('#') or '=' not in line:
-                continue
-            key, value = line.split('=', 1)
-            value = value.strip()
-            if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-                value = value[1:-1]
-            os.environ.setdefault(key.strip(), value)
-        return path
-    return None
+    """루트 .env (또는 --env-file 로 준 파일)를 os.environ 에 올립니다 (env.py, 이미 있는 환경변수는 유지)."""
+    return _env.load_file(env_file)
 
 
 def _clean_env(val):
@@ -393,7 +372,7 @@ def parse_args():
     parser.add_argument(
         '--env-file',
         default=None,
-        help='env 파일 경로 (기본: ./env 또는 ../env 자동 탐색)',
+        help='env 파일 경로 (기본: 루트 .env)',
     )
     parser.add_argument(
         '--source-env',

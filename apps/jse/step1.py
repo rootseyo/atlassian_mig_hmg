@@ -1,25 +1,14 @@
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import argparse
 import json
 import os
 import re
 import sys
 import requests
-try:
-    from dotenv import load_dotenv
-    load_dotenv("env")
-except ImportError:
-    # python-dotenv 라이브러리가 없는 경우를 위한 커스텀 fallback 함수
-    def load_dotenv(env_path="env"):
-        if os.path.exists(env_path):
-            with open(env_path, 'r', encoding='utf-8') as f:
-                for line in f:
-                    line = line.strip()
-                    if not line or line.startswith('#'):
-                        continue
-                    if '=' in line:
-                        key, val = line.split('=', 1)
-                        os.environ[key.strip()] = val.strip()
-    load_dotenv("env")
+# 접속 정보: 루트 .env (위의 import env 에서 로드). apps/jse/env 는 더 이상 읽지 않습니다.
 
 # SSL Verification Setting
 VERIFY_SSL_ENV = os.getenv("VERIFY_SSL", "False").strip()

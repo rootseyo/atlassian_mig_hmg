@@ -83,7 +83,7 @@ def select_target_env(cli_val: Optional[str], detected_env: Optional[str]) -> st
 
 
 def get_dc_base_url(source_env: str = "OPS") -> str:
-    """Resolve Data Center base URL from ../env, falling back to default host."""
+    """Resolve Data Center base URL from .env, falling back to default host."""
     dc_cfg = get_dc_config(source_env)
     env_key = "JIRA_DC_STG_BIGGANTT_BASE_URL" if source_env == "STG" else "JIRA_DC_OPS_BIGGANTT_BASE_URL"
     configured = os.getenv(env_key) or dc_cfg.get("base_url")

@@ -3,12 +3,16 @@
 Jira Project Last Update Date Extractor
 ======================================
 - Reads Jira project URLs from jira_url.csv (or specified input file)
-- Authenticates with Jira Data Center using JIRA_DC_OPS credentials in 'env' file
+- Authenticates with Jira Data Center using JIRA_DC_OPS credentials in the repo root .env file
 - Queries the latest updated issue date for each project via REST API v2
 - Robust Retry Mechanism: Retries persistently until transient network/server/retry
   errors (RetryError, ConnectionError, Timeout, HTTP 429/500/502/503/504) are resolved!
 - Outputs results to jira_last_update.csv (or specified output file)
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import os
 import sys
@@ -24,23 +28,17 @@ import requests
 from requests.auth import HTTPBasicAuth
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from dotenv import load_dotenv
 
 def log(msg):
     print(f"[*] {msg}", flush=True)
 
 def load_environment():
-    """Load variables from env or .env file."""
-    possible_paths = ['env', '../../env', '.env', '../../.env']
-    loaded = False
-    for path in possible_paths:
-        if os.path.exists(path):
-            load_dotenv(dotenv_path=path)
-            log(f"Loaded environment variables from: {path}")
-            loaded = True
-            break
-    if not loaded:
-        log("Warning: 'env' file not found in common paths. Using system environment variables.")
+    """Load variables from the repo root .env file."""
+    path = _env.load_file()  # 루트 .env
+    if path:
+        log(f"Loaded environment variables from: {path}")
+    else:
+        log("Warning: .env file not found. Using system environment variables.")
 
 def setup_jira_session(env_prefix="JIRA_DC_OPS"):
     """

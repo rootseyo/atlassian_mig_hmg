@@ -1,4 +1,8 @@
 """Project field mapping through the observed BigGantt UI, never direct internal writes."""
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import argparse
 import copy
@@ -12,7 +16,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from dotenv import dotenv_values
 from playwright.sync_api import sync_playwright, expect
 
 from biggantt_browser_auth import (DEFAULT_PROFILE, launch_context, manual_login,
@@ -287,7 +290,7 @@ def main():
     context = ui = None
     try:
         source = json.loads(args.manifest.read_text(encoding="utf-8"))
-        config = dotenv_values(ROOT.parent.parent / "env")
+        config = _env.file_values()  # 루트 .env
         prefix = "JIRA_CLOUD_" + args.env.upper()
         site = validate_urls(config.get(prefix + "_URL", ""), args.app_url)
         if source.get("site_url") != site or source.get("status") != "VALIDATED":

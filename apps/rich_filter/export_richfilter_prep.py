@@ -8,6 +8,10 @@
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import argparse
 import datetime as dt
@@ -29,35 +33,8 @@ except ImportError:
 
 
 def load_env_file(base_dir: Path, custom_env: str | None = None) -> Path | None:
-    candidates: list[Path] = []
-    if custom_env:
-        candidates.append(Path(custom_env))
-    else:
-        for parent in (base_dir, base_dir.parent, Path.cwd()):
-            for name in ("env", ".env"):
-                p = parent / name
-                if p not in candidates:
-                    candidates.append(p)
-
-    for env_path in candidates:
-        if not env_path.is_file():
-            continue
-        try:
-            from dotenv import load_dotenv
-            load_dotenv(dotenv_path=env_path, override=False)
-            return env_path
-        except ModuleNotFoundError:
-            for line in env_path.read_text(encoding="utf-8-sig", errors="replace").splitlines():
-                line = line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                k = k.strip()
-                v = v.strip().strip('"').strip("'")
-                if k and k not in os.environ:
-                    os.environ[k] = v
-            return env_path
-    return None
+    """루트 .env (또는 --env-file 로 준 파일)를 os.environ 에 올립니다 (env.py)."""
+    return _env.load_file(custom_env)
 
 
 def _clean_env(name: str, default: str = "") -> str:
@@ -602,7 +579,7 @@ function markCopied(btn) {{
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Rich Filter / Dashboard / Filter ID 추출 및 rich_filter_report.html 생성")
     p.add_argument("--projects", default="CWTRACK,UPDATECARE", help="대상 프로젝트 키 (콤마 구분)")
-    p.add_argument("--env-file", default=None, help="env 파일 경로 (기본: ./env, ./.env, ../env)")
+    p.add_argument("--env-file", default=None, help="env 파일 경로 (기본: 루트 .env)")
     p.add_argument("--out", default="rich_filter_report.html", help="출력 HTML 파일 경로 (기본값: rich_filter_report.html)")
     return p.parse_args()
 

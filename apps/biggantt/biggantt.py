@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """대화형 BigGantt 마이그레이션 실행기."""
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import os
 from datetime import datetime, timezone
@@ -8,11 +12,10 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
-from dotenv import dotenv_values
 
 
 ROOT = Path(__file__).resolve().parent
-ENV_FILE = ROOT.parent.parent / "env"
+ENV_FILE = _env.env_file_path()  # 루트 .env
 
 
 def ask(prompt, default=None, required=False, input_func=input):
@@ -67,7 +70,7 @@ def environment(input_func=input):
 def configuration():
     if not ENV_FILE.is_file():
         raise ValueError(f"환경 파일이 없습니다: {ENV_FILE}")
-    return dotenv_values(ENV_FILE)
+    return _env.file_values(ENV_FILE)
 
 
 def app_url(env_name, config, input_func=input):

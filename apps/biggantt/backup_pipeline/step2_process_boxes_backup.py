@@ -1,19 +1,17 @@
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import os
 import requests
 import json
 import urllib3
 import time
-from dotenv import load_dotenv
 from datetime import datetime
 
 # Load environment variables
-possible_paths = ['env', '../../../env']
-for path in possible_paths:
-    if os.path.exists(path):
-        load_dotenv(dotenv_path=path)
-        break
-else:
-    print("Error: 'env' file not found.")
+if _env.ENV_FILE is None:
+    print(f"Error: .env file not found ({_env.env_file_path()}).")
     exit(1)
 
 # Resolve migration files from the project root so this backup script can be

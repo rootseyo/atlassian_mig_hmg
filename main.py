@@ -68,7 +68,7 @@ def new_app(name: str) -> int:
 
 
 def check(apps) -> int:
-    print(f"env 파일: {env.ENV_FILE or '없음 (cp env.example env 후 값을 채우세요)'}")
+    print(f"env 파일: {env.ENV_FILE or '없음 (cp .env.example .env 후 값을 채우세요)'}")
     for key in ("PROJECTS_FILE", "CONFLUENCE_SPACES_FILE"):
         path = getattr(env, key)
         print(f"{key}: {path.relative_to(env.ROOT)} {'OK' if path.is_file() else '없음'}")
@@ -115,7 +115,7 @@ def main() -> int:
         return run_script(main_py, args[1:], main_py.parent)
 
     if not env.ENV_FILE:
-        print("※ env 파일이 없습니다. `cp env.example env` 후 값을 채우세요. (필요한 값은 실행 중에 물어봅니다)")
+        print("※ .env 파일이 없습니다. `cp .env.example .env` 후 값을 채우세요. (필요한 값은 실행 중에 물어봅니다)")
     width = max(len(n) for n, _, _ in apps)
     labels = [f"{n:<{width}}  {t}" for n, t, _ in apps]
     while True:

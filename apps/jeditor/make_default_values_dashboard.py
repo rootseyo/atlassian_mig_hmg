@@ -60,7 +60,7 @@ def load_cloud_field_mapping(mapping_path: Path | None = None) -> dict[str, str]
 
 
 def load_cloud_env_urls() -> dict[str, str]:
-    """Reads JIRA_CLOUD_SANDBOX_URL and JIRA_CLOUD_OPS_URL from ../env or ./env if available."""
+    """Reads JIRA_CLOUD_SANDBOX_URL and JIRA_CLOUD_OPS_URL from the repo root .env if available."""
     return _load_cloud_env_urls()
 
 

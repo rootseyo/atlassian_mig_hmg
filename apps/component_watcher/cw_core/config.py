@@ -1,4 +1,8 @@
 """환경설정 로드, 환경 선택, 프로젝트 목록 로드 및 설정 검증."""
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 
 import os
 import sys
@@ -6,7 +10,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-from dotenv import load_dotenv
 
 
 def parse_bool(value: Optional[str], default: bool = True) -> bool:
@@ -16,18 +19,8 @@ def parse_bool(value: Optional[str], default: bool = True) -> bool:
 
 
 def find_env_file(script_dir: Path) -> Path:
-    """프로젝트 디렉토리 및 상위 디렉토리에서 env 파일을 탐색한다."""
-    candidates = [
-        script_dir / ".." / ".." / "env",
-        script_dir / "env",
-        script_dir / ".env",
-        script_dir / ".." / ".." / ".env",
-    ]
-    for candidate in candidates:
-        resolved = candidate.resolve()
-        if resolved.is_file():
-            return resolved
-    return (script_dir / ".." / ".." / "env").resolve()
+    """접속 정보 파일 = 저장소 루트 .env (env.py). script_dir 은 예전 호출 호환용."""
+    return _env.env_file_path()
 
 
 def find_default_projects_file(script_dir: Path) -> Path:
@@ -247,9 +240,9 @@ def load_config(
     """env 파일을 로드하고 AppConfig 인스턴스를 생성한다."""
     env_path = find_env_file(script_dir)
     if env_path.is_file():
-        load_dotenv(dotenv_path=env_path, override=True)
+        _env.load_file(env_path, override=True)
     elif require_env_file:
-        raise FileNotFoundError(f"env 파일을 찾을 수 없습니다: {env_path}")
+        raise FileNotFoundError(f".env 파일을 찾을 수 없습니다: {env_path}")
 
     resolved_source, resolved_target = resolve_environments(
         source_env=source_env,

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 """Run the six DC screen verification SELECTs in one DB session and report to HTML."""
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(next(_p for _p in _Path(__file__).resolve().parents if (_p / "env.py").is_file())))
+import env as _env  # noqa: E402  접속 정보는 루트 .env 하나 (env.py 가 os.environ 에 올림)
 import argparse
 from collections import Counter
 from datetime import datetime
@@ -98,11 +102,10 @@ def load_db_config(env_file=None):
     if env_file:
         if not env_file.is_file():
             raise ValueError(f'환경 파일 없음: {env_file}')
-        from dotenv import load_dotenv
-        load_dotenv(env_file, override=True)
+        _env.load_file(env_file, override=True)
     else:
         # 기존 도구와 같은 JIRA_DB_* 키. 프로세스 환경변수를 우선한다.
-        load_env_file(SCRIPT_DIR, candidates=('env', '.env'), override=False)
+        load_env_file(SCRIPT_DIR, override=False)  # 루트 .env
     config = get_db_config_from_env()
     if any(not config[key] for key in ('host', 'user', 'database')):
         raise ValueError('JIRA_DB_HOST, JIRA_DB_USER, JIRA_DB_NAME을 설정하세요.')
