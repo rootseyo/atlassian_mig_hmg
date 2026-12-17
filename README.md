@@ -91,6 +91,9 @@ python main.py sync                           # 받기 → 확인 → 적용 →
 * 처음 설치(운영에 아직 아무것도 없을 때): `pack_repo.py --send` → 페이지에서 `hmg_repo.zip` 받기 → `python hmg_repo.zip --dest <폴더>`.
 * `python apps/transfer/download.py` 도 같은 방식입니다: 묶음은 sync 로, `send_file`로 보낸 파일은 첨부 설명의 `repo-path` 대로 제자리에,
   경로 정보가 없는 예전 첨부만 지금 폴더에 저장합니다 (`--dry-run` 미리보기, `--keep` 첨부 남김).
+* 디버깅: 운영환경에서 문제가 생기면 `python main.py debug [폴더·파일] [--run "명령"] [--note "메모"]` 로 상태(PC·설치 버전·
+  설정 키 이름만·`--check`·sync 기록)와 로그·결과를 묶어 올립니다. 비밀값은 `[REDACTED]` 로 가리고 `.env`·`auth.py` 는 넣지 않습니다.
+  개발 PC 에서 `python apps/transfer/download.py` → `local/debug_inbox/<이름>/` 에 풀립니다 (`DEBUG_INFO.json` 부터 보기).
 
 ### 예전 작업 폴더에서 옮겨 올 때 (운영/테스트 환경)
 앱마다 흩어져 있던 `env`, `.env`, `auth.py`와 루트의 예전 이름 `env`를 루트 `.env` 하나로 합칩니다. 키는 버리거나 이름을 바꾸지 않고,

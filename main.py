@@ -10,6 +10,7 @@
   python main.py --check         env 파일과 앱 구성 점검
   python main.py send <경로|--changed|--all>   저장소 경로 그대로 묶어 전송 페이지에 올리기
   python main.py sync            전송 페이지의 묶음을 받아 제자리에 적용
+  python main.py debug [경로...]  디버깅 묶음(상태·설정 키 이름·로그·결과, 비밀값 가림)을 전송 페이지에 올리기
 """
 
 from __future__ import annotations
@@ -25,7 +26,8 @@ from common.cli import choose, run_script
 
 APPS_DIR = env.APPS_DIR
 TEMPLATE = APPS_DIR / "_template"
-SHORTCUTS = {"send": APPS_DIR / "transfer" / "send.py", "sync": APPS_DIR / "transfer" / "sync.py"}
+SHORTCUTS = {"send": APPS_DIR / "transfer" / "send.py", "sync": APPS_DIR / "transfer" / "sync.py",
+             "debug": APPS_DIR / "transfer" / "debug_send.py"}
 
 
 def app_title(main_py: Path) -> str:

@@ -10,7 +10,8 @@
   1) 묶음 sync_*.zip / hmg_repo.zip  → sync 로 제자리에 적용 (보낸 순서대로, 백업·기록 포함)
   2) send_file 로 보낸 파일 (설명에 repo-path=… 가 있음) → 저장소의 그 경로에 넣음
      바뀌는 기존 파일은 local/backup_repo/ 에 백업, .env·output/·local/ 등은 덮어쓰지 않음
-  3) 경로 정보가 없는 파일 → 지금 폴더(또는 --to 폴더)에 저장 (예전 동작)
+  3) 디버깅 묶음 debug_*.zip (python main.py debug) → local/debug_inbox/<이름>/ 에 풀기
+  4) 경로 정보가 없는 파일 → 지금 폴더(또는 --to 폴더)에 저장 (예전 동작)
 
 이 PC 에서 보낸 첨부는 건너뜁니다 (같은 페이지로 양방향 사용, --include-own 으로 포함).
 파일 하나만 복사해 와도 동작합니다 (저장소가 없으면 모두 지금 폴더에 저장).
@@ -35,6 +36,7 @@ from typing import Any
 
 DEFAULT_PAGE_ID = "24460984448"  # 기본 Confluence 페이지 ID
 PACKAGE_RE = re.compile(r"^(sync_[\w\-]+|hmg_repo)\.zip$")
+DEBUG_RE = re.compile(r"^debug_[\w\-]+\.zip$")
 REPO_PATH_RE = re.compile(r"repo-path=([^\s|]+)")
 ORIGIN_RE = re.compile(r"origin=([^\s|]+)")
 PROTECTED_NAMES = {"env", ".env", "auth.py"}
@@ -179,7 +181,7 @@ def is_protected(rel: str) -> bool:
 
 
 def classify(att: dict[str, Any], root: Path | None, me: str) -> tuple[str, str | None]:
-    """(종류, 저장소 경로). 종류: package | place | plain | own | blocked."""
+    """(종류, 저장소 경로). 종류: package | debug | place | plain | own | blocked."""
     title = att.get("title") or ""
     comment = str(att.get("comment") or "")
     origin = ORIGIN_RE.search(comment)
@@ -187,6 +189,8 @@ def classify(att: dict[str, Any], root: Path | None, me: str) -> tuple[str, str 
         return "own", None
     if PACKAGE_RE.match(title):
         return "package", None
+    if DEBUG_RE.match(title) and root is not None:
+        return "debug", None
     m = REPO_PATH_RE.search(comment)
     if m and root is not None:
         rel = safe_rel(urllib.parse.unquote(m.group(1)))
@@ -225,6 +229,24 @@ def log_applied(root: Path, entry: dict[str, Any]) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "a", encoding="utf-8") as fh:
         fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+
+
+def extract_debug(root: Path, name: str, data: bytes) -> Path:
+    """디버깅 묶음을 local/debug_inbox/<이름>/ 에 풀기 (zip 원본도 함께 보관, 위험한 경로는 건너뜀)."""
+    import io
+    inbox = root / "local" / "debug_inbox"
+    folder = inbox / Path(name).stem
+    folder.mkdir(parents=True, exist_ok=True)
+    (inbox / name).write_bytes(data)
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        for info in z.infolist():
+            rel = safe_rel(info.filename)
+            if rel is None or info.is_dir():
+                continue
+            out = folder / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(z.read(info))
+    return folder
 
 
 def ask(msg: str) -> bool:
@@ -292,7 +314,7 @@ def main(argv: list[str] | None = None, page: Page | None = None, root: Path | N
         return 0
 
     groups: dict[str, list[tuple[dict[str, Any], str | None]]] = {
-        k: [] for k in ("package", "place", "plain", "own", "blocked")}
+        k: [] for k in ("package", "debug", "place", "plain", "own", "blocked")}
     for a in atts:
         kind, rel = classify(a, root, me)
         groups[kind].append((a, rel))
@@ -302,6 +324,10 @@ def main(argv: list[str] | None = None, page: Page | None = None, root: Path | N
     if groups["package"]:
         print(f"\n■ 묶음 {len(groups['package'])}개 → sync 로 제자리에 적용")
         for a, _ in groups["package"]:
+            print(f"   {a['title']}")
+    if groups["debug"]:
+        print(f"\n■ 디버깅 묶음 {len(groups['debug'])}개 → {root / 'local' / 'debug_inbox'}")
+        for a, _ in groups["debug"]:
             print(f"   {a['title']}")
     if groups["place"]:
         print(f"\n■ 경로가 있는 파일 {len(groups['place'])}개 → 저장소의 제자리")
@@ -316,7 +342,7 @@ def main(argv: list[str] | None = None, page: Page | None = None, root: Path | N
     for a, _ in groups["own"]:
         print(f"   · 건너뜀(이 PC 에서 보낸 첨부): {a['title']}")
 
-    work = groups["package"] + groups["place"] + groups["plain"]
+    work = groups["package"] + groups["debug"] + groups["place"] + groups["plain"]
     if not work:
         print("\n받을 첨부가 없습니다.")
         return 0
@@ -357,6 +383,16 @@ def main(argv: list[str] | None = None, page: Page | None = None, root: Path | N
         if payload:
             log_applied(root, {"applied_at": datetime.now().isoformat(timespec="seconds"), "package": "download.py",
                                "kind": "files", "changed": changed, "new": [r for r in payload if r not in changed]})
+
+    # 디버깅 묶음: local/debug_inbox/<이름>/ 에 풀기
+    for a, _ in groups["debug"]:
+        try:
+            folder = extract_debug(root, a["title"], page.read(a))
+            print(f"   디버깅 묶음: {folder}  (먼저 DEBUG_INFO.json 을 보세요)")
+            done(a)
+        except Exception as exc:  # noqa: BLE001
+            print(f"   받기 실패 {a['title']}: {exc}")
+            failed += 1
 
     # 경로 정보 없는 파일: 예전처럼 폴더에 저장
     for a, _ in groups["plain"]:
