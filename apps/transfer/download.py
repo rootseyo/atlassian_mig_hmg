@@ -80,6 +80,10 @@ def credentials() -> dict[str, str]:
         email = os.getenv("CONF_EMAIL") or os.getenv("CONFLUENCE_EMAIL")
         token = os.getenv("CONF_API_TOKEN") or os.getenv("CONFLUENCE_API_TOKEN")
         domain = os.getenv("CONF_DOMAIN") or os.getenv("CONFLUENCE_DOMAIN") or "cloud-osci.atlassian.net"
+        if not email or not token:
+            src = next((str(p / n) for p in Path(__file__).resolve().parents for n in (".env", "env")
+                        if (p / n).is_file()), "없음")
+            print(f"[download] 설정 파일({src})에 CONF_EMAIL / CONF_API_TOKEN 이 없어 직접 입력을 받습니다.")
         if not email:
             email = input("Confluence 계정 이메일 (CONF_EMAIL): ").strip()
         if not token:

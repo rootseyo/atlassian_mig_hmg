@@ -86,11 +86,30 @@ def load(path: str | Path | None = None, override: bool = False) -> Path | None:
     return target
 
 
+def _load_legacy_fill() -> list[str]:
+    """.env 를 읽은 뒤에도 예전 env 파일이 있으면, .env 에 없는 키만 보충 (값을 잃지 않게)."""
+    if ENV_FILE is None or not LEGACY_ENV_FILE.is_file() or ENV_FILE == LEGACY_ENV_FILE.resolve():
+        return []
+    added = []
+    for key, value in _parse(LEGACY_ENV_FILE).items():
+        if key not in os.environ:
+            os.environ[key] = value
+            added.append(key)
+    return added
+
+
 ENV_FILE: Path | None = load()
-if ENV_FILE is not None and ENV_FILE == LEGACY_ENV_FILE.resolve() and not os.environ.get("_ENV_LEGACY_WARNED"):
-    os.environ["_ENV_LEGACY_WARNED"] = "1"  # 하위 프로세스에서 다시 출력하지 않게
-    print(f"[env] 예전 이름의 설정 파일({ENV_FILE.name})을 읽었습니다. .env 로 이름을 바꿔 주세요: "
-          f"python apps/tools/migrate_env.py", file=sys.stderr)
+LEGACY_FILLED: list[str] = _load_legacy_fill()
+if not os.environ.get("_ENV_LEGACY_WARNED"):
+    if ENV_FILE is not None and ENV_FILE == LEGACY_ENV_FILE.resolve():
+        os.environ["_ENV_LEGACY_WARNED"] = "1"  # 하위 프로세스에서 다시 출력하지 않게
+        print(f"[env] 예전 이름의 설정 파일({ENV_FILE.name})을 읽었습니다. .env 로 옮겨 주세요: "
+              f"python apps/tools/migrate_env.py --apply", file=sys.stderr)
+    elif LEGACY_FILLED:
+        os.environ["_ENV_LEGACY_WARNED"] = "1"
+        print(f"[env] .env 에 없는 키 {len(LEGACY_FILLED)}개를 예전 env 파일에서 읽었습니다 "
+              f"({', '.join(LEGACY_FILLED[:5])}{' ...' if len(LEGACY_FILLED) > 5 else ''}). "
+              f".env 로 합치기: python apps/tools/migrate_env.py --apply", file=sys.stderr)
 
 
 def env_file_path() -> Path:
