@@ -86,6 +86,17 @@ class FakeSite:
             return Resp(404, {"errorMessages": ["nope"]})
         if path == "/priority":
             return Resp(body=[{"id": "1", "name": "High"}])
+        if path == "/field/search":
+            return Resp(body=paged([
+                {"id": "customfield_10001", "name": "Due Date", "schema": {"custom": "com.atlassian:datepicker"}},
+                {"id": "customfield_10002", "name": "Due Date (migrated)", "description": M,
+                 "schema": {"custom": "com.atlassian:datepicker"}},
+            ], params))
+        if path == "/priorityscheme":
+            return Resp(body=paged([
+                {"id": "10", "name": "Default Priority Scheme", "description": ""},
+                {"id": "11", "name": "Default Priority Scheme (migrated)", "description": M},
+            ], params))
         return Resp(body=paged([], params))
 
 
@@ -112,7 +123,7 @@ def test_scan_and_report(tmp_path):
     raw = ms.Scanner(client(FakeSite()), errors, set(ms.CATEGORY_KEYS)).run(workers=3)
     assert errors.count == 0
     report = ms.build_report(raw, site="https://x.atlassian.net", link_site="https://sb2.atlassian.net",
-                             mcas=True, errors=0)
+                             errors=0)
     c = report["categories"]
 
     st = c["status"]
@@ -124,8 +135,7 @@ def test_scan_and_report(tmp_path):
     assert [r["name"] for r in st["desc_only"]] == ["Done"]
     assert st["merge_candidates"] == 1
     assert names["Assigned (migrated)"]["link"] == "https://sb2.atlassian.net/secure/admin/ViewStatuses.jspa"
-    assert names["Assigned (migrated)"]["mcas_link"] == \
-        "https://sb2.atlassian.net.mcas.ms/secure/admin/ViewStatuses.jspa"
+    assert "mcas_link" not in names["Assigned (migrated)"]
 
     ns = c["notificationscheme"]["suffix"]
     assert [r["migrated_no"] for r in ns] == [1, 2, 10]  # 번호 순서
@@ -139,9 +149,12 @@ def test_scan_and_report(tmp_path):
     lv = {r["id"]: r for r in c["securitylevel"]["suffix"]}
     assert lv["a2"]["base_exists"] is True and lv["b1"]["base_exists"] is False  # 같은 스킴 안에서만 비교
 
+    assert c["customfield"]["merge_candidates"] == 1
+    assert c["priorityscheme"]["merge_candidates"] == 1
+
     t = report["totals"]
     assert t["suffix"] == sum(len(x["suffix"]) for x in c.values())
-    assert t["merge_candidates"] == 1 + 3 + 1 + 1 + 1  # status, notif, workflow, permission, level
+    assert t["merge_candidates"] == 1 + 3 + 1 + 1 + 1 + 1 + 1  # status, notif, workflow, permission, level, cf, priorityscheme
 
 
 def test_failed_category_is_marked(tmp_path):
@@ -149,7 +162,7 @@ def test_failed_category_is_marked(tmp_path):
     raw = ms.Scanner(client(FakeSite(fail={"/permissionscheme"})), errors, {"permissionscheme", "status"}).run(2)
     assert raw["permissionscheme"] is None and errors.count == 1
     report = ms.build_report(raw, site="https://x.atlassian.net", link_site="https://x.atlassian.net",
-                             mcas=False, errors=1)
+                             errors=1)
     rows = ms.summary_rows(report)
     assert ["권한 스킴 (Permission Scheme)", "조회 실패", "-", "-", "-"] in rows
     assert rows[-1][2] == f"{len(STATUSES):,}"  # 합계는 성공한 유형만
@@ -168,6 +181,18 @@ def test_outputs(tmp_path, monkeypatch):
     md = (tmp_path / "t_migrated_suffix.md").read_text(encoding="utf-8")
     assert "| 합계 |" in md and "## 알림 스킴 (Notification Scheme) 3" in md
     conf = (tmp_path / "t_migrated_suffix.confluence.html").read_text(encoding="utf-8")
-    assert 'ac:name="status"' in conf and "mcas.ms" in conf
+    assert 'ac:name="status"' in conf and "mcas.ms" not in conf
     data = json.loads((tmp_path / "t_migrated_suffix.json").read_text(encoding="utf-8"))
     assert data["link_site"] == "https://sb2.atlassian.net"
+
+
+def test_only_customfield_and_priorityscheme(tmp_path, monkeypatch):
+    monkeypatch.setattr(ms, "CloudClient", lambda *a, **k: client(FakeSite()))
+    monkeypatch.setattr(ms, "credentials", lambda target: ("https://x.atlassian.net", "e", "t"))
+    rc = ms.main(["--target", "OPS", "--only", "customfield,priorityscheme",
+                  "--output-dir", str(tmp_path), "--label", "only"])
+    assert rc == 0
+    data = json.loads((tmp_path / "only_migrated_suffix.json").read_text(encoding="utf-8"))
+    assert set(data["categories"].keys()) == {"customfield", "priorityscheme"}
+    assert len(data["categories"]["customfield"]["suffix"]) == 1
+    assert len(data["categories"]["priorityscheme"]["suffix"]) == 1

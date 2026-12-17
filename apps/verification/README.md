@@ -75,14 +75,15 @@ python apps/verification/migrated_suffix_scan.py --target OPS \
 python apps/verification/migrated_suffix_scan.py --target OPS --only status,notificationscheme
 ```
 
-* 대상 유형 13개: 상태(`/statuses/search`, 팀관리형 포함), 워크플로우, 워크플로우 스킴, 업무 유형, 업무 유형 스킴,
-  화면, 화면 스킴, 업무 유형 화면 스킴, 권한 스킴, 알림 스킴, 이슈 보안 스킴, 우선순위, 보안 레벨
+* 대상 유형 15개: 상태(`/statuses/search`, 팀관리형 포함), 워크플로우, 워크플로우 스킴, 업무 유형, 업무 유형 스킴,
+  화면, 화면 스킴, 업무 유형 화면 스킴, 권한 스킴, 알림 스킴, 이슈 보안 스킴, 우선순위, 보안 레벨,
+  사용자 정의 필드(`customfield`), 우선순위 스킴(`priorityscheme`)
 * 접미사: 이름 끝의 `(migrated)` / `(migrated N)`. `base_name` = 접미사를 뗀 이름
 * `기존동명존재(base_exists)=Y`: 같은 유형에 접미사 없는 동명 객체가 있음(대소문자·공백 무시). 보안 레벨은 같은 스킴 안에서만 비교
   → 정리 가이드의 **케이스 A(기존 객체로 통합 후 삭제)** 후보
 * `설명 마커(desc_marker)`: 설명에 `(Migrated on ...)` 있음. 이름엔 접미사가 없고 설명에만 마커가 있는 항목은 정리 대상이 아니므로 별도 CSV
 * `--target`: `SANDBOX`/`OPS` = `JIRA_CLOUD_<target>_*`, `AUTH` = `CONF_DOMAIN`/`CONF_EMAIL`/`CONF_API_TOKEN`(예전 auth.py 계정)
-* 링크는 관리자 목록 페이지 URL(항목 이름으로 Ctrl+F). MCAS(`*.mcas.ms`) 링크는 `--no-mcas`로 뺄 수 있음
+* 링크는 관리자 목록 페이지 URL(항목 이름으로 Ctrl+F)
 
 산출물 (`output/`, git 제외): `<label>_migrated_suffix.json/.csv/.md`, `<label>_migrated_suffix.confluence.html`
 (Confluence storage 형식 — 소스 편집기·REST로 페이지에 넣기용), `<label>_migrated_desc_marker.csv`, `_errors.log`.

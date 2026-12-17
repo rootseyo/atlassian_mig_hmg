@@ -8,7 +8,7 @@ JCMA가 이름 충돌을 피하려고 붙인 `(migrated)` / `(migrated N)` 접�
   - 집계 대상은 이름에 붙은 접미사. 설명에만 마커가 있는 항목은 별도 CSV로 분리한다.
   - 기존동명존재=Y 는 정리 가이드의 케이스 A(기존 객체로 통합 후 삭제) 후보.
   - 상태는 팀관리형까지 보려고 /statuses/search 를 쓴다.
-  - 링크는 관리자 목록 페이지 URL (항목 이름으로 Ctrl+F). MCAS 링크는 *.mcas.ms 프록시용.
+  - 링크는 관리자 목록 페이지 URL (항목 이름으로 Ctrl+F).
 
 접속 정보 (--target)
   SANDBOX / OPS : env 의 JIRA_CLOUD_<target>_URL / _ADMIN_EMAIL / _API_TOKEN
@@ -227,7 +227,7 @@ class Scanner:
 
 # ── 분석 ─────────────────────────────────────────────────────
 
-def analyze(key: str, items: list[dict[str, Any]], site_url: str, mcas: bool) -> dict[str, Any]:
+def analyze(key: str, items: list[dict[str, Any]], site_url: str) -> dict[str, Any]:
     """접미사 항목 / 설명 마커만 있는 항목을 나누고 기존동명 존재 여부를 붙인다."""
     plain: dict[tuple[str | None, str], list[str]] = {}
     for it in items:
@@ -235,7 +235,6 @@ def analyze(key: str, items: list[dict[str, Any]], site_url: str, mcas: bool) ->
             plain.setdefault((it.get("group"), name_key(it["name"])), []).append(it["id"])
 
     link = site_url.rstrip("/") + ADMIN_PATHS[key]
-    mcas_link = mcas_url(link) if mcas else ""
     suffixed, desc_only = [], []
     for it in items:
         split = split_suffix(it["name"])
@@ -244,7 +243,7 @@ def analyze(key: str, items: list[dict[str, Any]], site_url: str, mcas: bool) ->
             base, n = split
             base_ids = plain.get((it.get("group"), name_key(base)), [])
             suffixed.append({**it, "base_name": base, "migrated_no": n, "base_exists": bool(base_ids),
-                             "base_ids": base_ids, "desc_marker": marker, "link": link, "mcas_link": mcas_link})
+                             "base_ids": base_ids, "desc_marker": marker, "link": link})
         elif marker:
             desc_only.append(it)
     suffixed.sort(key=lambda r: (not r["base_exists"], name_key(r["base_name"]), r["migrated_no"], r["name"]))
@@ -253,12 +252,7 @@ def analyze(key: str, items: list[dict[str, Any]], site_url: str, mcas: bool) ->
             "merge_candidates": sum(1 for r in suffixed if r["base_exists"]), "desc_only": desc_only}
 
 
-def mcas_url(url: str) -> str:
-    parts = urlsplit(url)
-    return f"{parts.scheme}://{parts.netloc}.mcas.ms{parts.path}" + (f"?{parts.query}" if parts.query else "")
-
-
-def build_report(raw: dict[str, list[dict[str, Any]] | None], *, site: str, link_site: str, mcas: bool,
+def build_report(raw: dict[str, list[dict[str, Any]] | None], *, site: str, link_site: str,
                  errors: int) -> dict[str, Any]:
     cats: dict[str, Any] = {}
     for key, items in raw.items():
@@ -266,7 +260,7 @@ def build_report(raw: dict[str, list[dict[str, Any]] | None], *, site: str, link
             cats[key] = {"title": TITLES[key], "error": True, "total": None, "suffix": [], "merge_candidates": 0,
                          "desc_only": []}
         else:
-            cats[key] = analyze(key, items, link_site, mcas)
+            cats[key] = analyze(key, items, link_site)
     ok = [c for c in cats.values() if not c.get("error")]
     return {
         "site": site, "link_site": link_site,
@@ -288,12 +282,12 @@ def write_csvs(report: dict[str, Any], suffix_path: Path, desc_path: Path) -> No
     with open(suffix_path, "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(["category", "category_title", "entity_id", "name", "base_name", "base_exists", "base_ids",
-                    "desc_marker", "description", "scope", "link", "mcas_link"])
+                    "desc_marker", "description", "scope", "link"])
         for key, c in report["categories"].items():
             for r in c["suffix"]:
                 w.writerow([key, c["title"], r["id"], r["name"], r["base_name"], yn(r["base_exists"]),
                             ";".join(r["base_ids"]), yn(r["desc_marker"]), r["description"],
-                            r.get("scope") or r.get("scheme") or "", r["link"], r["mcas_link"]])
+                            r.get("scope") or r.get("scheme") or "", r["link"]])
     with open(desc_path, "w", newline="", encoding="utf-8-sig") as fh:
         w = csv.writer(fh)
         w.writerow(["category", "category_title", "entity_id", "name", "description", "scope"])
@@ -337,7 +331,7 @@ def markdown_report(report: dict[str, Any], desc_file: str) -> str:
         out += ["", f"## {c['title']} {len(c['suffix'])}", "",
                 "| 이름 | 기존동명존재 | 설명 마커 | base_name | 설명 | 링크 |", "|---|---|---|---|---|---|"]
         for r in c["suffix"]:
-            links = f"[열기]({r['link']})" + (f" / [MCAS]({r['mcas_link']})" if r["mcas_link"] else "")
+            links = f"[열기]({r['link']})"
             out.append(f"| {esc(r['name'])} | {yn(r['base_exists'])} | {yn(r['desc_marker'])} | "
                        f"{esc(r['base_name'])} | {esc(r['description'])} | {links} |")
     out += ["", f"설명에만 `(Migrated on ...)` 마커가 있는 항목 {t['desc_only']:,}건은 정리 대상이 아니므로 "
@@ -377,13 +371,11 @@ def confluence_storage(report: dict[str, Any], desc_file: str) -> str:
             continue
         parts += [f"<h2>{e(c['title'])} {len(c['suffix'])}</h2>", "<table><tbody>",
                   _row(["이름", "기존동명존재", "Description 에 추가된 마커", "base_name", "설명",
-                        f"링크({e(host)})"] + ([f"MCAS({e(host)})"] if c["suffix"][0]["mcas_link"] else []),
+                        f"링크({e(host)})"],
                        header=True)]
         for r in c["suffix"]:
             cells = [e(r["name"]), _status_macro(r["base_exists"]), _status_macro(r["desc_marker"]),
                      e(r["base_name"]), e(r["description"]), f'<a href="{e(r["link"])}">열기</a>']
-            if r["mcas_link"]:
-                cells.append(f'<a href="{e(r["mcas_link"])}">MCAS</a>')
             parts.append(_row(cells))
         parts.append("</tbody></table>")
     parts += ["<h2>참고: Description 에만 마커가 있는 항목</h2>",
@@ -435,7 +427,6 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--target", choices=["SANDBOX", "OPS", "AUTH"], type=str.upper, default="SANDBOX",
                     help="접속 정보 묶음 (AUTH = CONF_DOMAIN/CONF_EMAIL/CONF_API_TOKEN)")
     ap.add_argument("--link-url", help="표의 관리자 링크에 쓸 사이트 URL (기본: 스캔한 사이트)")
-    ap.add_argument("--no-mcas", action="store_true", help="MCAS(*.mcas.ms) 링크 열을 넣지 않음")
     ap.add_argument("--label", help="산출물 파일명 앞부분 (기본: <사이트>_<날짜>)")
     ap.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     ap.add_argument("--workers", type=int, default=4, help="동시에 조회할 유형 수 (기본 4)")
@@ -451,7 +442,6 @@ def wizard(args: argparse.Namespace) -> argparse.Namespace:
     args.target = opts[prompt_menu("접속 대상", labels, opts.index(args.target))]
     link = prompt_value("관리자 링크에 쓸 사이트 URL (엔터 = 스캔한 사이트)", args.link_url)
     args.link_url = link or None
-    args.no_mcas = not confirm("MCAS(*.mcas.ms) 링크도 넣을까요?", default=not args.no_mcas)
     return args
 
 
@@ -492,7 +482,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if all(v is None for v in raw.values()):
         log("모든 유형 조회에 실패했습니다. 인증 정보·관리자 권한을 확인해 주세요.")
         return 2
-    report = build_report(raw, site=url, link_site=link_site, mcas=not args.no_mcas, errors=errors.count)
+    report = build_report(raw, site=url, link_site=link_site, errors=errors.count)
 
     desc_path = args.output_dir / f"{label}_migrated_desc_marker.csv"
     json_path, csv_path = base.with_suffix(".json"), base.with_suffix(".csv")
@@ -511,8 +501,6 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if interactive:
         opts = [("--target", args.target), ("--link-url", args.link_url or ""), ("--label", label)]
-        if args.no_mcas:
-            opts.append(("--no-mcas", None))
         print("\n다음에는 이 명령으로 바로 실행할 수 있습니다:")
         print("  " + command_line(str(Path(__file__).resolve().relative_to(env.ROOT)), opts))
     return 0 if not errors.count else 3
