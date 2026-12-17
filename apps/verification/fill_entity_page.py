@@ -13,6 +13,16 @@
   python apps/verification/fill_entity_page.py --scan <폴더> --idmap <zip> --report <폴더>          # 미리보기
   python apps/verification/fill_entity_page.py --scan <폴더> --idmap <zip> --report <폴더> --apply  # 페이지 갱신
 
+Wave 형식 (--wave-since, 권장): 이전 Wave 페이지(예: Wave 1_Jira Entity)처럼 '이번 Wave 에서 새로 생긴'
+(migrated) 항목만 개수 + 이름 목록으로 채웁니다. 판정:
+  - 설명의 '(Migrated on <날짜>)' 가 --wave-since 이후      → 이번 Wave (확실)
+  - 날짜가 그 이전                                          → 이전 Wave (제외)
+  - 날짜 표시 없음 → ID 매핑이 있는 유형(Issue Type·Screen·Workflow)은 이번 Wave 매핑에 연결된 것만,
+                     그 밖의 유형은 포함 (추정 — 안내 문단에 개수 표시)
+  - --exclude-page 로 준 이전 Wave 페이지에 이미 적힌 이름은 제외
+  python apps/verification/fill_entity_page.py --scan <폴더> --idmap <zip> --report <폴더> \
+      --wave-since 2026-12-01 --exclude-page 24585568593 [--apply]
+
 미리보기는 output/entity_page_preview.html 에 저장합니다. 적용하면 페이지 버전이 올라갑니다 (이전 버전으로 되돌릴 수 있음).
 """
 
@@ -195,12 +205,84 @@ def cells_for(row: str, scan: dict[str, Any], wave2: dict[str, set[str]], report
     return count, "".join(body)
 
 
+# ── Wave 형식 (이번 Wave 에서 생긴 항목만) ───────────────────
+
+MONTHS = {m: i for i, m in enumerate(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+                                      "Dec"], 1)}
+
+
+def marker_date(desc: str | None) -> str | None:
+    """'(Migrated on 21 Aug 2026 12:00 UTC)' → '2026-08-21'."""
+    m = re.search(r"Migrated on (\d{1,2}) (\w{3})\w* (\d{4})", desc or "")
+    if not m or m.group(2) not in MONTHS:
+        return None
+    return f"{m.group(3)}-{MONTHS[m.group(2)]:02d}-{int(m.group(1)):02d}"
+
+
+def wave_entities(cat: str, scan: dict[str, Any], wave2: dict[str, set[str]], since: str,
+                  exclude_names: set[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(이번 Wave 항목, 그중 날짜 표시 없어 추정한 항목)."""
+    out, guessed = [], []
+    ids = wave2.get(cat)
+    for e in ((scan.get("categories") or {}).get(cat) or {}).get("suffix", []):
+        if norm(e.get("name")) in exclude_names:
+            continue
+        d = marker_date(e.get("description"))
+        if d:
+            if d >= since:
+                out.append(e)
+            continue
+        if ids is not None and str(e.get("id")) not in ids:
+            continue
+        out.append(e)
+        guessed.append(e)
+    return out, guessed
+
+
+def norm(name: Any) -> str:
+    return " ".join(str(name or "").lower().replace("sortware", "software").split())
+
+
+def names_html(names: list[str]) -> str:
+    if not names:
+        return "<p />"
+    if len(names) == 1:
+        return f"<p>{esc(names[0])}</p>"
+    return "<ul>" + "".join(f"<li><p>{esc(n)}</p></li>" for n in names) + "</ul>"
+
+
+def wave_cells(row: str, scan: dict[str, Any], wave2: dict[str, set[str]], report: dict[str, Any], since: str,
+               exclude_names: set[str], stats: dict[str, Any]) -> tuple[str, str]:
+    cat, _ = ROWS[row]
+    if cat is None:  # Custom Field — 접미사 스캔에 없음
+        cf = report.get("cf")
+        info = (f"<p>(migrated) 필드 목록은 이번 스캔 대상이 아님 — 확인 필요"
+                + (f" · 참고: Post-migration 리포트 커스텀 필드 {esc(cf['Number in migration'])}개 중 "
+                   f"미이관 {esc(cf['Not migrated'])}개" if cf else "") + "</p>")
+        stats["unknown"].append(row)
+        return "<p>-</p>", info
+    if row == "Priority Scheme":  # 스캔은 Priority 이름 기준
+        items, guessed = wave_entities(cat, scan, wave2, since, exclude_names)
+        stats["unknown"].append(row)
+        ref = (" · 참고: 같은 기간 Priority 이름 접미사 " + ", ".join(esc(e["name"]) for e in items)) if items else ""
+        return "<p>-</p>", f"<p>Priority Scheme 은 이번 스캔 대상이 아님 — 확인 필요{ref}</p>"
+    items, guessed = wave_entities(cat, scan, wave2, since, exclude_names)
+    stats["guessed"] += len(guessed)
+    stats["rows"][row] = [e["name"] for e in items]
+    return f"<p>{len(items)}</p>", names_html([e["name"] for e in items])
+
+
 # ── 페이지 본문 바꾸기 ───────────────────────────────────────
 
-def fill_storage(storage: str, scan: dict[str, Any], wave2: dict[str, set[str]], report: dict[str, Any]
+def fill_storage(storage: str, scan: dict[str, Any], wave2: dict[str, set[str]], report: dict[str, Any],
+                 since: str | None = None, exclude_names: set[str] | None = None
                  ) -> tuple[str, dict[str, str], list[str]]:
-    """표의 행마다 2·3번째 칸 내용만 교체. (새 본문, {행: 건수 요약}, 페이지에서 못 찾은 행)."""
+    """표의 행마다 2·3번째 칸 내용만 교체. (새 본문, {행: 건수 요약}, 페이지에서 못 찾은 행).
+
+    since 를 주면 Wave 형식(이번 Wave 에서 생긴 항목만 개수 + 이름).
+    """
     done: dict[str, str] = {}
+    stats: dict[str, Any] = {"guessed": 0, "unknown": [], "rows": {}}
 
     def repl_row(m: re.Match) -> str:
         tr = m.group(0)
@@ -211,7 +293,10 @@ def fill_storage(storage: str, scan: dict[str, Any], wave2: dict[str, set[str]],
         tds = list(re.finditer(r"(<td\b[^>]*>)(.*?)(</td>)", tr, re.S))
         if len(tds) < 3:
             return tr
-        count, detail = cells_for(row, scan, wave2, report)
+        if since:
+            count, detail = wave_cells(row, scan, wave2, report, since, exclude_names or set(), stats)
+        else:
+            count, detail = cells_for(row, scan, wave2, report)
         done[row] = re.sub(r"<[^>]+>", " ", count).split()[0] if count else ""
         out, last = [], 0
         for i, td in enumerate(tds):
@@ -222,15 +307,39 @@ def fill_storage(storage: str, scan: dict[str, Any], wave2: dict[str, set[str]],
         return "".join(out)
 
     new = re.sub(r"<tr\b[^>]*>.*?</tr>", repl_row, storage, flags=re.S)
+    if since:
+        note = (f"<p>{NOTE_MARKER} 건수·상세 목록: (migrated) 접미사 스캔 {esc(scan.get('scanned_at'))} "
+                f"({esc(scan.get('_file'))}) 중 이번 Wave 에서 생긴 항목 — 설명의 이관 날짜가 {esc(since)} 이후이거나, "
+                f"날짜 표시가 없고 Wave2 ID 매핑에 연결된 항목(매핑 없는 유형은 날짜 없으면 포함)"
+                + (f". 날짜 표시가 없어 추정한 항목 {stats['guessed']}개" if stats["guessed"] else "")
+                + (". 이전 Wave 페이지에 적힌 항목은 제외" if exclude_names else "")
+                + (f". 스캔 대상이 아니라 확인이 필요한 행: {', '.join(stats['unknown'])}" if stats["unknown"] else "")
+                + "</p>")
+        return _put_note(new, note), done, [r for r in ROWS if r not in done]
     note = (f"<p>{NOTE_MARKER} 건수·상세 목록 자동 채움 — (migrated) 접미사 스캔 {esc(scan.get('scanned_at'))} "
             f"({esc(scan.get('_file'))}, {esc(scan.get('site'))})"
             + (f" · Post-migration 리포트 {esc(report.get('folder'))}" if report.get("folder") else "")
             + " · 'Wave2 매핑' = JCMA ID 매핑에서 Wave2 이관 데이터가 이 Cloud 항목에 연결됨</p>")
-    if NOTE_MARKER in new:
-        new = re.sub(rf"<p>{re.escape(NOTE_MARKER)}.*?</p>", lambda _: note, new, count=1, flags=re.S)
-    else:
-        new = new.replace("</table>", "</table>" + note, 1)
-    return new, done, [r for r in ROWS if r not in done]
+    return _put_note(new, note), done, [r for r in ROWS if r not in done]
+
+
+def _put_note(storage: str, note: str) -> str:
+    if NOTE_MARKER in storage:
+        return re.sub(rf"<p>{re.escape(NOTE_MARKER)}.*?</p>", lambda _: note, storage, count=1, flags=re.S)
+    return storage.replace("</table>", "</table>" + note, 1)
+
+
+def page_names(storage: str) -> set[str]:
+    """이전 Wave 페이지 표의 상세 목록 칸에 적힌 이름들 (정규화)."""
+    names = set()
+    for tr in re.findall(r"<tr\b[^>]*>.*?</tr>", storage, re.S):
+        tds = re.findall(r"<td\b[^>]*>(.*?)</td>", tr, re.S)
+        if len(tds) >= 3:
+            for p in re.findall(r"<p\b[^>]*>(.*?)</p>", tds[2], re.S):
+                t = html.unescape(re.sub(r"<[^>]+>", "", p)).strip()
+                if "migrated" in t.lower():
+                    names.add(norm(t))
+    return names
 
 
 # ── Confluence ───────────────────────────────────────────────
@@ -265,13 +374,15 @@ class Conf:
         return (d or {}).get("version", {}).get("number", version + 1)
 
 
-def main(argv: list[str] | None = None, storage: str | None = None) -> int:
+def main(argv: list[str] | None = None, storage: str | None = None, exclude_storage: str | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--scan", type=Path, required=True, help="*_migrated_suffix.json 파일 또는 폴더")
     ap.add_argument("--idmap", type=Path, help="JCMA ID 매핑 zip 또는 폴더")
     ap.add_argument("--report", type=Path, help="Post-migration 리포트 폴더")
     ap.add_argument("--page-id", default=PAGE_ID)
+    ap.add_argument("--wave-since", help="Wave 형식: 이 날짜(YYYY-MM-DD) 이후 이관된 (migrated) 항목만 (예: 2026-12-01)")
+    ap.add_argument("--exclude-page", help="이전 Wave 페이지 ID — 거기 적힌 이름은 제외 (예: Wave 1 = 24585568593)")
     ap.add_argument("--apply", action="store_true", help="페이지 갱신 (없으면 미리보기)")
     args = ap.parse_args(argv)
 
@@ -288,7 +399,13 @@ def main(argv: list[str] | None = None, storage: str | None = None) -> int:
         conf = Conf()
         storage, title, version = conf.page(args.page_id)
         print(f"페이지: '{title}' (버전 {version})")
-    new, done, missing = fill_storage(storage, scan, wave2, report)
+    exclude: set[str] = set()
+    if args.exclude_page:
+        if exclude_storage is None and conf is not None:
+            exclude_storage = conf.page(args.exclude_page)[0]
+        exclude = page_names(exclude_storage or "")
+        print(f"이전 Wave 페이지 {args.exclude_page}: 제외할 이름 {len(exclude)}개")
+    new, done, missing = fill_storage(storage, scan, wave2, report, args.wave_since, exclude)
     print("\n채울 내용 (건수):")
     for row in ROWS:
         print(f"  {row:26s} {done.get(row, '— 페이지에 행 없음')}")
